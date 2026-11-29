@@ -74,7 +74,7 @@ const secondaryNavigationItems = [
   },
   {
     name: "Help & Support",
-    href: "/dashboard/support",
+    href: "/support",
     icon: CircleHelp,
   },
 ];

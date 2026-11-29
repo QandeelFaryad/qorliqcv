@@ -1,35 +1,15 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import Stripe from "stripe";
+
 import { authOptions } from "@/lib/authOptions";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-const RESET_ACCESS = {
-  plan: "free",
-  planType: "",
-  accessType: "",
-
-  subscriptionStatus: "inactive",
-  hasActiveSubscription: false,
-
-  stripeSubscriptionId: "",
-  stripePaymentIntentId: "",
-
-  subscriptionStartDate: null,
-  subscriptionEndDate: null,
-  accessExpiresAt: null,
-
-  paymentStatus: "",
-  lastPaymentStatus: "",
-  oneTimeAccessStatus: "",
-};
-
-const ACCESS_FIELDS = Object.keys(RESET_ACCESS).join(" ");
-
-function reply(message, status) {
+function jsonError(message, status = 400) {
   return NextResponse.json(
     {
       success: false,
@@ -39,29 +19,36 @@ function reply(message, status) {
   );
 }
 
-function success(user) {
-  return NextResponse.json({
-    success: true,
-    message: "Plan cancelled. Your account is now on the free plan.",
-    hasAccess: false,
-    access: { ...RESET_ACCESS },
-    user,
-  });
-}
+function getSubscriptionEndDate(subscription) {
+  const periods = [
+    subscription?.current_period_end,
 
-function isReset(user) {
-  return (
-    user &&
-    Object.entries(RESET_ACCESS).every(
-      ([field, value]) => user[field] === value
-    )
+    ...(subscription?.items?.data || []).map(
+      (item) => item.current_period_end
+    ),
+  ].filter(
+    (value) =>
+      Number.isFinite(Number(value)) &&
+      Number(value) > 0
   );
+
+  if (!periods.length) {
+    return null;
+  }
+
+  const endTimestamp = Math.min(
+    ...periods.map(Number)
+  );
+
+  return new Date(endTimestamp * 1000);
 }
 
 export async function POST(request) {
-  let stripeCancelled = false;
-
   try {
+    // ==========================================
+    // 1. VERIFY REQUEST ORIGIN
+    // ==========================================
+
     const origin = request.headers.get("origin");
 
     const allowedOrigin = new URL(
@@ -69,168 +56,313 @@ export async function POST(request) {
     ).origin;
 
     if (origin && origin !== allowedOrigin) {
-      return reply("Invalid request origin.", 403);
+      return jsonError(
+        "Invalid request origin.",
+        403
+      );
     }
 
-    const session = await getServerSession(authOptions);
+    // ==========================================
+    // 2. VERIFY AUTHENTICATION
+    // ==========================================
+
+    const session = await getServerSession(
+      authOptions
+    );
+
     const userId = session?.user?.id;
 
     if (
       typeof userId !== "string" ||
       !/^[a-fA-F0-9]{24}$/.test(userId)
     ) {
-      return reply("Please login first.", 401);
+      return jsonError(
+        "Please log in first.",
+        401
+      );
     }
+
+    // ==========================================
+    // 3. CONNECT DATABASE
+    // ==========================================
 
     await connectDB();
 
     const user = await User.findById(userId)
-      .select(`${ACCESS_FIELDS} stripeCustomerId`)
+      .select(
+        [
+          "plan",
+          "planType",
+          "accessType",
+          "stripeSubscriptionId",
+          "stripeCustomerId",
+          "subscriptionStatus",
+          "hasActiveSubscription",
+          "subscriptionEndDate",
+          "accessExpiresAt",
+          "cancelAtPeriodEnd",
+          "cancellationDate",
+          "downloadLimit",
+          "downloadUsed",
+        ].join(" ")
+      )
       .lean();
 
     if (!user) {
-      return reply("User not found.", 404);
+      return jsonError(
+        "User not found.",
+        404
+      );
     }
 
-    const subscriptionId = user.stripeSubscriptionId || "";
+    // ==========================================
+    // 4. CHECK SUBSCRIPTION TYPE
+    // ==========================================
 
     const isOneTime = [
       user.plan,
       user.planType,
       user.accessType,
     ].some((value) =>
-      ["one-time", "one_time", "onetime"].includes(
-        String(value || "").trim().toLowerCase()
+      [
+        "one-time",
+        "one_time",
+        "onetime",
+      ].includes(
+        String(value || "")
+          .trim()
+          .toLowerCase()
       )
     );
 
-    const isFree =
-      user.plan === "free" &&
-      !user.hasActiveSubscription &&
-      user.subscriptionStatus === "inactive";
+    if (isOneTime) {
+      return jsonError(
+        "One-time purchases do not renew automatically.",
+        409
+      );
+    }
 
-    /*
-     * A recurring subscription must be cancelled on Stripe first.
-     * One-time access does not require a Stripe subscription call.
-     */
-    if (subscriptionId) {
-      if (!process.env.STRIPE_SECRET_KEY) {
-        return reply(
-          "Subscription cancellation is unavailable.",
-          503
+    if (!user.stripeSubscriptionId) {
+      return jsonError(
+        "No recurring subscription found.",
+        409
+      );
+    }
+
+    if (!user.stripeCustomerId) {
+      return jsonError(
+        "Stripe customer information is missing.",
+        409
+      );
+    }
+
+    if (!process.env.STRIPE_SECRET_KEY) {
+      return jsonError(
+        "Subscription cancellation is currently unavailable.",
+        503
+      );
+    }
+
+    // ==========================================
+    // 5. RETRIEVE STRIPE SUBSCRIPTION
+    // ==========================================
+
+    const stripe = new Stripe(
+      process.env.STRIPE_SECRET_KEY
+    );
+
+    let subscription;
+
+    try {
+      subscription =
+        await stripe.subscriptions.retrieve(
+          user.stripeSubscriptionId
         );
-      }
+    } catch (error) {
+      console.error(
+        "Stripe subscription retrieval failed:",
+        error?.type || error?.name
+      );
 
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+      return jsonError(
+        "Unable to verify your subscription. Please retry.",
+        502
+      );
+    }
 
+    // ==========================================
+    // 6. VERIFY SUBSCRIPTION OWNERSHIP
+    // ==========================================
+
+    const customerId =
+      typeof subscription.customer === "string"
+        ? subscription.customer
+        : subscription.customer?.id;
+
+    if (customerId !== user.stripeCustomerId) {
+      return jsonError(
+        "Subscription ownership could not be verified.",
+        403
+      );
+    }
+
+    // ==========================================
+    // 7. CHECK SUBSCRIPTION STATUS
+    // ==========================================
+
+    if (
+      !["active", "trialing"].includes(
+        subscription.status
+      )
+    ) {
+      return jsonError(
+        "This subscription is not active. Refresh your billing page.",
+        409
+      );
+    }
+
+    const endDate =
+      getSubscriptionEndDate(subscription);
+
+    if (
+      !endDate ||
+      endDate.getTime() <= Date.now()
+    ) {
+      return jsonError(
+        "A valid future subscription expiry date could not be verified.",
+        409
+      );
+    }
+
+    // ==========================================
+    // 8. CANCEL AUTO-RENEWAL ONLY
+    // ==========================================
+
+    if (!subscription.cancel_at_period_end) {
       try {
-        const subscription =
-          await stripe.subscriptions.retrieve(subscriptionId);
-
-        const customerId =
-          typeof subscription.customer === "string"
-            ? subscription.customer
-            : subscription.customer?.id;
-
-        if (
-          !user.stripeCustomerId ||
-          customerId !== user.stripeCustomerId
-        ) {
-          return reply(
-            "Subscription ownership could not be verified.",
-            409
+        subscription =
+          await stripe.subscriptions.update(
+            subscription.id,
+            {
+              cancel_at_period_end: true,
+            }
           );
-        }
-
-        if (
-          !["canceled", "incomplete_expired"].includes(
-            subscription.status
-          )
-        ) {
-          await stripe.subscriptions.cancel(subscriptionId, {
-            invoice_now: false,
-            prorate: false,
-          });
-        }
-
-        stripeCancelled = true;
       } catch (error) {
         console.error(
-          "Stripe cancellation failed:",
-          error.type || error.name
+          "Stripe cancellation scheduling failed:",
+          error?.type || error?.name
         );
 
-        return reply(
-          "Unable to cancel your Stripe subscription. Please retry.",
+        return jsonError(
+          "Unable to schedule subscription cancellation. Please retry.",
           502
         );
       }
-    } else if (!isOneTime && !isFree) {
-      // Avoid claiming cancellation when a recurring
-      // subscription cannot be located.
-      return reply(
-        "Subscription ID is missing. Please contact support.",
-        409
-      );
     }
+
+    // ==========================================
+    // 9. UPDATE USER MODEL
+    // ==========================================
 
     /*
-     * Compare the access fields we read before updating.
-     * This prevents clearing a different plan purchased
-     * while cancellation was being processed.
-     */
-    const filter = { _id: userId };
+      IMPORTANT:
 
-    for (const field of Object.keys(RESET_ACCESS)) {
-      filter[field] =
-        user[field] === undefined
-          ? { $exists: false }
-          : user[field];
-    }
+      Do not change:
 
-    const updatedUser = await User.findOneAndUpdate(
-      filter,
-      {
-        $set: RESET_ACCESS,
-      },
-      {
-        new: true,
-        runValidators: true,
-      }
-    )
-      .select(ACCESS_FIELDS)
-      .lean();
+      - plan
+      - planType
+      - accessType
+      - subscriptionStatus
+      - hasActiveSubscription
+      - stripeSubscriptionId
+      - subscriptionStartDate
+      - subscriptionEndDate
+      - accessExpiresAt
+      - paymentStatus
+      - downloadLimit
+      - downloadUsed
 
-    if (!updatedUser) {
-      const currentUser = await User.findById(userId)
-        .select(ACCESS_FIELDS)
+      The user must retain access until expiry.
+    */
+
+    const updatedUser =
+      await User.findOneAndUpdate(
+        {
+          _id: userId,
+          stripeSubscriptionId: subscription.id,
+        },
+        {
+          $set: {
+            cancelAtPeriodEnd: true,
+            cancellationDate: endDate,
+          },
+        },
+        {
+          new: true,
+          runValidators: true,
+        }
+      )
+        .select(
+          [
+            "plan",
+            "subscriptionStatus",
+            "hasActiveSubscription",
+            "subscriptionEndDate",
+            "accessExpiresAt",
+            "downloadLimit",
+            "downloadUsed",
+            "cancelAtPeriodEnd",
+            "cancellationDate",
+          ].join(" ")
+        )
         .lean();
 
-      if (!currentUser) {
-        return reply("User not found.", 404);
-      }
-
-      // Another request or webhook may have completed the reset.
-      if (isReset(currentUser)) {
-        return success(currentUser);
-      }
-
-      return reply(
-        stripeCancelled
-          ? "Stripe subscription is cancelled, but your account changed. Refresh and retry to update your account."
-          : "Your plan changed. Please refresh and try again.",
+    if (!updatedUser) {
+      return jsonError(
+        "Cancellation was scheduled on Stripe, but your account changed. Please refresh billing.",
         409
       );
     }
 
-    return success(updatedUser);
-  } catch (error) {
-    console.error("Cancellation failed:", error.name);
+    // ==========================================
+    // 10. SUCCESS RESPONSE
+    // ==========================================
 
-    return reply(
-      stripeCancelled
-        ? "Stripe subscription is cancelled, but the account reset failed. Please retry."
-        : "Unable to cancel your plan. Please retry.",
+    return NextResponse.json({
+      success: true,
+
+      message:
+        "Automatic renewal has been cancelled. You can continue downloading CVs until your current paid period ends, subject to your remaining download limit.",
+
+      cancelAtPeriodEnd: true,
+
+      cancellationDate: endDate,
+
+      accessEndsAt: endDate,
+
+      subscriptionStatus:
+        updatedUser.subscriptionStatus,
+
+      hasAccess:
+        updatedUser.hasActiveSubscription === true &&
+        endDate.getTime() > Date.now(),
+
+      downloadLimit:
+        updatedUser.downloadLimit,
+
+      downloadUsed:
+        updatedUser.downloadUsed,
+
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error(
+      "Subscription cancellation error:",
+      error?.name
+    );
+
+    return jsonError(
+      "Unable to schedule subscription cancellation.",
       500
     );
   }

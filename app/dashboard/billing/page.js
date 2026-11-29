@@ -1,23 +1,146 @@
 "use client";
 
 import Link from "next/link";
+
 import {
   useCallback,
   useEffect,
+  useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
 
+import { createPortal } from "react-dom";
+
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+} from "motion/react";
+
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  CreditCard,
+  Download,
+  LoaderCircle,
+  Pencil,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+
+// ============================================
+// API ROUTES
+// ============================================
+
 const ACCESS_API = "/api/user/access";
+
 const BILLING_API = "/api/user/billing";
-const CANCEL_API = "/api/user/cancel-subscription";
+
+const CANCEL_API =
+  "/api/user/cancel-subscription";
+
+const EASE = [0.22, 1, 0.36, 1];
+
+// ============================================
+// SHARED DESIGN CLASSES
+// ============================================
+
+const primary = `
+  inline-flex
+  min-h-11
+  items-center
+  justify-center
+  gap-2
+  rounded-[10px]
+  bg-[var(--qd-primary)]
+  px-5
+  text-[13px]
+  font-semibold
+  transition-colors
+  hover:bg-[var(--qd-primary-hover)]
+  disabled:cursor-not-allowed
+  disabled:opacity-50
+`;
+
+const secondary = `
+  inline-flex
+  min-h-11
+  items-center
+  justify-center
+  gap-2
+  rounded-[10px]
+  border
+  border-[var(--qd-border-strong)]
+  bg-[var(--qd-surface)]
+  px-4
+  text-[13px]
+  font-semibold
+  text-[var(--qd-text-primary)]
+  transition-colors
+  hover:bg-[var(--qd-background-soft)]
+  disabled:cursor-not-allowed
+  disabled:opacity-50
+`;
+
+const inputClass = `
+  h-11
+  w-full
+  min-w-0
+  rounded-[10px]
+  border
+  border-[var(--qd-border-strong)]
+  bg-[var(--qd-surface)]
+  px-3.5
+  text-[13px]
+  text-[var(--qd-text-primary)]
+  outline-none
+  placeholder:text-[var(--qd-text-muted)]
+  focus:border-[var(--qd-accent)]
+  disabled:opacity-50
+`;
+
+const panel = `
+  min-w-0
+  rounded-[16px]
+  border
+  border-[var(--qd-border)]
+  bg-[var(--qd-surface)]
+`;
+
+const primaryText = {
+  color: "var(--qd-background)",
+};
+
+// ============================================
+// HELPERS
+// ============================================
+
+function Spinner() {
+  return (
+    <LoaderCircle
+      size={17}
+      className="animate-spin"
+    />
+  );
+}
 
 function formatDate(value) {
   if (!value) return "Not available";
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) return "Not available";
+  if (Number.isNaN(date.getTime())) {
+    return "Not available";
+  }
 
   return new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
@@ -26,121 +149,113 @@ function formatDate(value) {
   }).format(date);
 }
 
-function Icon({ name, className = "h-5 w-5" }) {
-  const paths = {
-    edit: (
-      <>
-        <path d="m16 3 5 5-12 12H4v-5L16 3Z" />
-        <path d="m13 6 5 5" />
-      </>
-    ),
-    close: <path d="m6 6 12 12M18 6 6 18" />,
-    arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
-    refresh: (
-      <>
-        <path d="M20 7v5h-5M4 17v-5h5" />
-        <path d="M6 7a7 7 0 0 1 12-2l2 3M4 16l2 3a7 7 0 0 0 12-2" />
-      </>
-    ),
-    calendar: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="3" />
-        <path d="M16 3v4M8 3v4M3 11h18" />
-      </>
-    ),
-    receipt: (
-      <>
-        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
-        <path d="M9 8h6M9 12h6" />
-      </>
-    ),
-    user: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
-      </>
-    ),
-    warning: (
-      <>
-        <path d="m12 3 10 18H2L12 3Z" />
-        <path d="M12 9v5M12 17h.01" />
-      </>
-    ),
-    check: <path d="m5 12 4 4L19 6" />,
-  };
-
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      {paths[name]}
-    </svg>
-  );
+function formatStatus(value) {
+  return String(value || "inactive")
+    .replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (letter) =>
+      letter.toUpperCase()
+    );
 }
 
-function Spinner() {
-  return (
-    <span
-      aria-hidden="true"
-      className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"
-    />
-  );
+function display(value) {
+  if (
+    value === null ||
+    value === undefined ||
+    value === ""
+  ) {
+    return "Not provided";
+  }
+
+  return String(value);
 }
 
-function StatusBadge({ status }) {
-  const value = String(status || "inactive").toLowerCase();
-  const active = ["active", "paid", "trialing"].includes(value);
+function Status({ value }) {
+  const active = [
+    "active",
+    "paid",
+    "trialing",
+  ].includes(String(value || "").toLowerCase());
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold capitalize ${
-        active
-          ? "bg-emerald-50 text-emerald-700"
-          : "bg-amber-50 text-amber-800"
-      }`}
+      className={`
+        inline-flex
+        min-h-[27px]
+        items-center
+        gap-2
+        rounded-md
+        border
+        px-2.5
+        text-[11px]
+        font-medium
+        ${
+          active
+            ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
+            : "border-[var(--qd-border)] bg-[var(--qd-background-soft)] text-[var(--qd-text-secondary)]"
+        }
+      `}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          active ? "bg-emerald-500" : "bg-amber-500"
+          active
+            ? "bg-emerald-500"
+            : "bg-[var(--qd-text-muted)]"
         }`}
       />
-      {value.replaceAll("_", " ")}
+
+      {formatStatus(value)}
     </span>
   );
 }
 
+// ============================================
+// NORMALIZE BILLING DATA
+// ============================================
+
 function normalizeBilling(data) {
   const user = data.user || data;
+
   const billing = data.billing || {};
+
   const source = user.billingDetails || {};
+
   const existing = billing.details || {};
 
-  if (!user.id && !user._id && !data.billing) {
-    throw new Error("User details are missing from the response.");
+  if (
+    !user.id &&
+    !user._id &&
+    !data.billing
+  ) {
+    throw new Error(
+      "User details are missing from the response."
+    );
   }
 
-  const plan = String(user.plan || user.planType || "").toLowerCase();
+  const plan = String(
+    user.plan || user.planType || ""
+  ).toLowerCase();
 
   const isOneTime = [
     user.plan,
     user.planType,
     user.accessType,
   ].some((value) =>
-    ["one-time", "one_time", "onetime"].includes(
+    [
+      "one-time",
+      "one_time",
+      "onetime",
+    ].includes(
       String(value || "").toLowerCase()
     )
   );
 
   const isFree =
     plan === "free" ||
-    (!plan && !billing.planName && !user.hasActiveSubscription);
+    (
+      !plan &&
+      !billing.planName &&
+      !user.hasActiveSubscription
+    );
 
   const planLabels = {
     free: "Free",
@@ -160,75 +275,144 @@ function normalizeBilling(data) {
       user.expiresAt ||
       null;
 
-  const endTime = endDate ? new Date(endDate).getTime() : NaN;
+  const endTime = endDate
+    ? new Date(endDate).getTime()
+    : NaN;
+
   const expired =
     user.isExpired === true ||
-    (Number.isFinite(endTime) && endTime <= Date.now());
+    (
+      Number.isFinite(endTime) &&
+      endTime <= Date.now()
+    );
 
   const status = isFree
     ? "inactive"
     : expired
       ? "expired"
       : billing.status ||
-        (isOneTime
-          ? user.oneTimeAccessStatus ||
-            (data.hasAccess || user.hasAccess ? "active" : "inactive")
-          : user.subscriptionStatus || "inactive");
+        (
+          isOneTime
+            ? user.oneTimeAccessStatus ||
+              (
+                data.hasAccess || user.hasAccess
+                  ? "active"
+                  : "inactive"
+              )
+            : user.subscriptionStatus ||
+              "inactive"
+        );
 
-  const fullName = [
-    String(source.firstName || "").trim(),
-    String(source.lastName || "").trim(),
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  // Keep the stored country code separate from its display name.
   const countryValue = String(
-    source.country ?? existing.country ?? ""
+    source.country ??
+    existing.country ??
+    ""
   ).trim();
 
-  const countryCode = /^[a-z]{2}$/i.test(countryValue)
-    ? countryValue.toUpperCase()
-    : "";
+  const countryCode =
+    /^[a-z]{2}$/i.test(countryValue)
+      ? countryValue.toUpperCase()
+      : "";
 
   const details = {
     firstName: source.firstName || "",
+
     lastName: source.lastName || "",
-    name: fullName || existing.name || user.name || "",
-    email: source.email ?? existing.email ?? user.email ?? "",
+
+    name:
+      [
+        source.firstName,
+        source.lastName,
+      ]
+        .filter(Boolean)
+        .join(" ") ||
+      existing.name ||
+      user.name ||
+      "",
+
+    email:
+      source.email ??
+      existing.email ??
+      user.email ??
+      "",
+
     phone:
       source.phone ||
-      [source.mobileCountryCode, source.mobileNumber]
+      [
+        source.mobileCountryCode,
+        source.mobileNumber,
+      ]
         .filter(Boolean)
         .join(" ") ||
       existing.phone ||
       "",
-    line1: source.addressLine1 ?? existing.line1 ?? "",
-    line2: source.addressLine2 ?? existing.line2 ?? "",
-    city: source.city ?? existing.city ?? "",
+
+    line1:
+      source.addressLine1 ??
+      existing.line1 ??
+      "",
+
+    line2:
+      source.addressLine2 ??
+      existing.line2 ??
+      "",
+
+    city:
+      source.city ??
+      existing.city ??
+      "",
+
     postalCode:
-      source.postalCode ?? existing.postal_code ?? "",
+      source.postalCode ??
+      existing.postal_code ??
+      "",
+
     country: countryCode,
+
     countryName:
       source.countryName ||
-      (countryCode ? "" : countryValue),
+      (
+        countryCode
+          ? ""
+          : countryValue
+      ),
   };
 
-  const finalStatus = String(status).toLowerCase();
+  const cancelAtPeriodEnd = Boolean(
+    billing.cancelAtPeriodEnd ??
+    user.cancelAtPeriodEnd
+  );
+
+  const finalStatus =
+    String(status).toLowerCase();
 
   const canCancel =
+    !cancelAtPeriodEnd &&
     !isOneTime &&
     !isFree &&
-    !["canceled", "cancelled", "incomplete_expired"].includes(
-      finalStatus
-    ) &&
+    ![
+      "inactive",
+      "canceled",
+      "cancelled",
+      "expired",
+      "incomplete_expired",
+    ].includes(finalStatus) &&
     Boolean(
       user.stripeSubscriptionId ||
-        user.hasActiveSubscription ||
-        ["active", "trialing", "past_due", "unpaid", "paused"].includes(
-          finalStatus
-        )
+      user.hasActiveSubscription ||
+      [
+        "active",
+        "trialing",
+        "past_due",
+        "unpaid",
+        "paused",
+      ].includes(finalStatus)
     );
+
+  const rawInvoices =
+    billing.invoices ??
+    user.invoices ??
+    data.invoices;
 
   return {
     planName: isFree
@@ -238,93 +422,360 @@ function normalizeBilling(data) {
         planLabels[plan] ||
         user.plan ||
         "No plan",
+
     status: finalStatus,
+
     isOneTime,
+
     isFree,
+
     canCancel,
+
     cycle: isFree
       ? "No paid subscription"
       : isOneTime
         ? "One-time payment"
-        : billing.cycle || user.billingCycle || "Subscription",
+        : billing.cycle ||
+          user.billingCycle ||
+          "Subscription",
+
     endDate,
+
     paymentStatus:
       user.lastPaymentStatus ||
       user.paymentStatus ||
       billing.paymentStatus ||
       "Not available",
-    cancelAtPeriodEnd: Boolean(
-      billing.cancelAtPeriodEnd ?? user.cancelAtPeriodEnd
-    ),
-    cancellationDate: billing.cancellationDate || null,
+
+    cancelAtPeriodEnd,
+
+    cancellationDate:
+      billing.cancellationDate ||
+      user.cancellationDate ||
+      null,
+
     details,
-    history: Array.isArray(billing.invoices) ? billing.invoices : [],
-    historyAvailable: Array.isArray(billing.invoices),
+
+    history: Array.isArray(rawInvoices)
+      ? rawInvoices
+      : [],
+
+    historyAvailable:
+      Array.isArray(rawInvoices),
   };
 }
 
-async function readResponse(response, fallback) {
-  const data = await response.json().catch(() => null);
+// ============================================
+// API RESPONSE
+// ============================================
 
-  if (!response.ok || !data?.success) {
-    throw new Error(data?.message || fallback);
+async function readResponse(
+  response,
+  fallback
+) {
+  const data = await response
+    .json()
+    .catch(() => null);
+
+  if (
+    !response.ok ||
+    !data?.success
+  ) {
+    throw new Error(
+      data?.message || fallback
+    );
   }
 
   return data;
 }
 
+// ============================================
+// INVOICE DOWNLOAD
+// ============================================
+
+function createInvoicePDF(
+  invoice,
+  details
+) {
+  const clean = (value) =>
+    String(value ?? "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\x20-\x7E]/g, "?")
+      .slice(0, 105);
+
+  const escapeText = (value) =>
+    clean(value)
+      .replace(/\\/g, "\\\\")
+      .replace(/\(/g, "\\(")
+      .replace(/\)/g, "\\)");
+
+  const lines = [
+    "QORLIQ CV - Invoice information",
+    "",
+    `Invoice: ${display(
+      invoice.number ||
+      invoice.invoiceNumber ||
+      invoice.id
+    )}`,
+    `Date: ${formatDate(
+      invoice.date ||
+      invoice.createdAt
+    )}`,
+    `Description: ${display(
+      invoice.description ||
+      invoice.planName
+    )}`,
+    `Status: ${formatStatus(
+      invoice.status
+    )}`,
+    "",
+    "Billing details",
+    `Name: ${display(details.name)}`,
+    `Email: ${display(details.email)}`,
+    `Phone: ${display(details.phone)}`,
+    `Address: ${
+      [
+        details.line1,
+        details.line2,
+        details.city,
+        details.postalCode,
+        details.countryName ||
+          details.country,
+      ]
+        .filter(Boolean)
+        .join(", ") ||
+      "Not provided"
+    }`,
+    "",
+    "Generated from account information.",
+  ];
+
+  let stream =
+    "BT\n/F1 12 Tf\n50 780 Td\n16 TL\n";
+
+  lines.forEach((line) => {
+    stream += `(${escapeText(line)}) Tj\nT*\n`;
+  });
+
+  stream += "ET";
+
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+  ];
+
+  let pdf = "%PDF-1.4\n";
+
+  const offsets = [0];
+
+  objects.forEach((object, index) => {
+    offsets.push(pdf.length);
+
+    pdf += `${
+      index + 1
+    } 0 obj\n${object}\nendobj\n`;
+  });
+
+  const xref = pdf.length;
+
+  pdf += `xref\n0 ${
+    objects.length + 1
+  }\n0000000000 65535 f \n`;
+
+  offsets.slice(1).forEach((offset) => {
+    pdf += `${String(offset).padStart(
+      10,
+      "0"
+    )} 00000 n \n`;
+  });
+
+  pdf += `trailer\n<< /Size ${
+    objects.length + 1
+  } /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+
+  return new Blob([pdf], {
+    type: "application/pdf",
+  });
+}
+
+function downloadInvoice(
+  invoice,
+  billing
+) {
+  const hosted =
+    invoice.invoicePdf ||
+    invoice.invoice_pdf ||
+    invoice.pdfUrl ||
+    invoice.pdf_url ||
+    invoice.downloadUrl;
+
+  const fileName = `QORLIQ-invoice-${String(
+    invoice.number ||
+    invoice.id ||
+    "record"
+  ).replace(
+    /[^a-zA-Z0-9_-]/g,
+    "-"
+  )}.pdf`;
+
+  if (hosted) {
+    const url = new URL(
+      hosted,
+      window.location.origin
+    );
+
+    if (
+      !["http:", "https:"].includes(
+        url.protocol
+      )
+    ) {
+      throw new Error(
+        "Invalid invoice URL."
+      );
+    }
+
+    const link =
+      document.createElement("a");
+
+    link.href = url.href;
+    link.download = fileName;
+    link.rel = "noopener noreferrer";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    return;
+  }
+
+  const blob = createInvoicePDF(
+    invoice,
+    billing.details
+  );
+
+  const url =
+    URL.createObjectURL(blob);
+
+  const link =
+    document.createElement("a");
+
+  link.href = url;
+  link.download = fileName;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 5000);
+}
+
+// ============================================
+// PORTAL ROOT
+// ============================================
+
+function usePortalRoot() {
+  const [root, setRoot] = useState(null);
+
+  useEffect(() => {
+    setRoot(
+      document.querySelector(
+        ".q-dashboard"
+      ) || document.body
+    );
+  }, []);
+
+  return root;
+}
+
+// ============================================
+// ANIMATED MODAL
+// ============================================
+
 function Modal({
   title,
   description,
-  icon,
-  busy,
+  icon: Icon,
+  busy = false,
   onClose,
   children,
+  danger = false,
 }) {
+  const root = usePortalRoot();
+
+  const reducedMotion =
+    useReducedMotion();
+
   const dialogRef = useRef(null);
+
+  const titleId = useId();
+
+  const descriptionId = useId();
+
   const closeRef = useRef(onClose);
+
   const busyRef = useRef(busy);
 
   closeRef.current = onClose;
   busyRef.current = busy;
 
   useEffect(() => {
-    const previousFocus = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
+    const previousOverflow =
+      document.body.style.overflow;
 
-    document.body.style.overflow = "hidden";
+    const previousFocus =
+      document.activeElement;
 
-    const dialog = dialogRef.current;
-    const selector =
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+    document.body.style.overflow =
+      "hidden";
 
-    (dialog?.querySelector(selector) || dialog)?.focus();
+    const timer =
+      requestAnimationFrame(() => {
+        dialogRef.current
+          ?.querySelector(
+            "button:not(:disabled)"
+          )
+          ?.focus();
+      });
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
-        if (!busyRef.current) closeRef.current();
+        if (!busyRef.current) {
+          closeRef.current();
+        }
+
         return;
       }
 
-      if (event.key !== "Tab") return;
+      if (event.key !== "Tab") {
+        return;
+      }
 
-      const elements = Array.from(
-        dialog?.querySelectorAll(selector) || []
-      );
+      const elements =
+        Array.from(
+          dialogRef.current?.querySelectorAll(
+            "button:not(:disabled),input:not(:disabled),a[href]"
+          ) || []
+        );
+
+      if (!elements.length) {
+        event.preventDefault();
+
+        dialogRef.current?.focus();
+
+        return;
+      }
 
       const first = elements[0];
-      const last = elements[elements.length - 1];
+      const last =
+        elements[elements.length - 1];
 
-      if (!first) {
-        event.preventDefault();
-        dialog?.focus();
-        return;
-      }
-
-      if (!dialog.contains(document.activeElement)) {
-        event.preventDefault();
-        first.focus();
-      } else if (
+      if (
         event.shiftKey &&
         document.activeElement === first
       ) {
@@ -339,621 +790,1299 @@ function Modal({
       }
     }
 
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
 
     return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
+      cancelAnimationFrame(timer);
 
-      if (previousFocus?.isConnected) previousFocus.focus();
+      document.body.style.overflow =
+        previousOverflow;
+
+      document.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
+
+      previousFocus?.focus?.();
     };
   }, []);
 
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 sm:p-6"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) {
+  if (!root) return null;
+
+  return createPortal(
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{
+        duration: reducedMotion
+          ? 0
+          : 0.2,
+      }}
+      className="
+        fixed
+        inset-0
+        z-[200]
+        flex
+        items-end
+        justify-center
+        bg-[#06132c]/65
+        backdrop-blur-[3px]
+        sm:items-center
+        sm:p-5
+      "
+      onMouseDown={(event) => {
+        if (
+          event.target ===
+            event.currentTarget &&
+          !busy
+        ) {
           onClose();
         }
       }}
     >
-      <div
+      <motion.section
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="billing-dialog-title"
-        aria-describedby="billing-dialog-description"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         aria-busy={busy}
         tabIndex={-1}
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white text-[#111111] shadow-2xl outline-none"
+        initial={
+          reducedMotion
+            ? false
+            : {
+                opacity: 0,
+                y: 65,
+                scale: 0.98,
+              }
+        }
+        animate={{
+          opacity: 1,
+          y: 0,
+          scale: 1,
+        }}
+        exit={{
+          opacity: 0,
+          y: 65,
+          scale: 0.98,
+        }}
+        transition={{
+          duration: reducedMotion
+            ? 0
+            : 0.35,
+          ease: EASE,
+        }}
+        className="
+          flex
+          max-h-[92dvh]
+          w-full
+          max-w-[540px]
+          flex-col
+          overflow-hidden
+          rounded-t-[22px]
+          border
+          border-[var(--qd-border)]
+          bg-[var(--qd-surface)]
+          text-[var(--qd-text-primary)]
+          shadow-2xl
+          outline-none
+          sm:rounded-[18px]
+        "
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-black/[0.06] bg-[#F7F2E8]/60 p-5 sm:px-6">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C6A35D]/15 text-[#8A6A35]">
-              <Icon name={icon} />
-            </div>
+        <div
+          className="
+            mx-auto
+            mt-3
+            h-1
+            w-10
+            rounded-full
+            bg-[var(--qd-border-strong)]
+            sm:hidden
+          "
+        />
 
-            <div>
-              <h2
-                id="billing-dialog-title"
-                className="text-lg font-bold"
-              >
-                {title}
-              </h2>
+        <div
+          className="
+            flex
+            items-start
+            gap-3
+            border-b
+            border-[var(--qd-border)]
+            p-5
+            sm:p-6
+          "
+        >
+          <span
+            className={`
+              flex
+              h-11
+              w-11
+              shrink-0
+              items-center
+              justify-center
+              rounded-xl
+              ${
+                danger
+                  ? "bg-red-500/10 text-red-500"
+                  : "bg-[var(--qd-background-soft)] text-[var(--qd-accent)]"
+              }
+            `}
+          >
+            <Icon size={21} />
+          </span>
 
-              <p
-                id="billing-dialog-description"
-                className="mt-1 text-xs leading-5 text-black/55"
-              >
-                {description}
-              </p>
-            </div>
+          <div className="min-w-0 flex-1">
+            <h2
+              id={titleId}
+              className="text-lg font-semibold"
+            >
+              {title}
+            </h2>
+
+            <p
+              id={descriptionId}
+              className="
+                mt-2
+                text-xs
+                leading-5
+                text-[var(--qd-text-secondary)]
+              "
+            >
+              {description}
+            </p>
           </div>
 
           <button
             type="button"
-            disabled={busy}
             onClick={onClose}
-            aria-label="Close dialog"
-            className="rounded-lg p-2 text-black/50 transition hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A35D] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={busy}
+            aria-label="Close popup"
+            className="
+              flex
+              h-9
+              w-9
+              items-center
+              justify-center
+              rounded-lg
+              text-[var(--qd-text-muted)]
+              hover:bg-[var(--qd-background-soft)]
+            "
           >
-            <Icon name="close" />
+            <X size={18} />
           </button>
         </div>
 
         {children}
-      </div>
-    </div>
+      </motion.section>
+    </motion.div>,
+    root
   );
 }
+
+// ============================================
+// ERROR NOTIFICATION
+// ============================================
+
+function ErrorToast({
+  message,
+  onClose,
+}) {
+  const root = usePortalRoot();
+
+  const reducedMotion =
+    useReducedMotion();
+
+  if (!root) return null;
+
+  return createPortal(
+    <div
+      className="
+        pointer-events-none
+        fixed
+        inset-x-3
+        top-3
+        z-[250]
+        flex
+        justify-center
+        sm:inset-x-6
+        sm:top-5
+        sm:justify-end
+      "
+    >
+      <motion.div
+        role="alert"
+        initial={
+          reducedMotion
+            ? false
+            : {
+                opacity: 0,
+                y: -30,
+              }
+        }
+        animate={{
+          opacity: 1,
+          y: 0,
+        }}
+        exit={{
+          opacity: 0,
+          y: -20,
+        }}
+        transition={{
+          duration: reducedMotion
+            ? 0
+            : 0.3,
+          ease: EASE,
+        }}
+        className="
+          pointer-events-auto
+          w-full
+          max-w-[420px]
+          rounded-[14px]
+          border
+          border-[var(--qd-border)]
+          bg-[var(--qd-surface)]
+          p-4
+          shadow-xl
+        "
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className="
+              flex
+              h-10
+              w-10
+              shrink-0
+              items-center
+              justify-center
+              rounded-xl
+              bg-red-500/10
+              text-red-500
+            "
+          >
+            <AlertCircle size={20} />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold">
+              Something went wrong
+            </h3>
+
+            <p
+              className="
+                mt-1
+                text-xs
+                leading-5
+                text-[var(--qd-text-secondary)]
+              "
+            >
+              {message}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Dismiss error"
+          >
+            <X size={17} />
+          </button>
+        </div>
+      </motion.div>
+    </div>,
+    root
+  );
+}
+
+// ============================================
+// BILLING FORM FIELDS
+// ============================================
 
 const fields = [
   {
     key: "firstName",
     label: "First name",
     type: "text",
-    autoComplete: "given-name",
-    maxLength: 100,
   },
   {
     key: "lastName",
     label: "Last name",
     type: "text",
-    autoComplete: "family-name",
-    maxLength: 150,
   },
   {
     key: "email",
     label: "Billing email",
     type: "email",
-    autoComplete: "email",
-    maxLength: 254,
   },
   {
     key: "phone",
     label: "Phone number",
     type: "tel",
-    autoComplete: "tel",
-    maxLength: 50,
   },
   {
     key: "country",
     label: "Country code",
     type: "text",
-    autoComplete: "country",
-    maxLength: 2,
-    placeholder: "GB, PK or SA",
-    pattern: "[A-Za-z]{2}",
   },
   {
     key: "countryName",
     label: "Country name",
     type: "text",
-    autoComplete: "country-name",
-    maxLength: 100,
-    placeholder: "United Kingdom",
   },
   {
     key: "line1",
     label: "Address line 1",
     type: "text",
-    autoComplete: "address-line1",
-    maxLength: 254,
-    wide: true,
   },
   {
     key: "line2",
     label: "Address line 2",
     type: "text",
-    autoComplete: "address-line2",
-    maxLength: 254,
-    wide: true,
   },
   {
     key: "city",
     label: "City",
     type: "text",
-    autoComplete: "address-level2",
-    maxLength: 100,
   },
   {
     key: "postalCode",
     label: "Postal code",
     type: "text",
-    autoComplete: "postal-code",
-    maxLength: 30,
   },
 ];
 
+// ============================================
+// BILLING PAGE
+// ============================================
+
 export default function BillingPage() {
-  const [billing, setBilling] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState(null);
-  const [online, setOnline] = useState(true);
+  const reducedMotion =
+    useReducedMotion();
 
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [showCancelModal, setShowCancelModal] = useState(false);
-  const [draftDetails, setDraftDetails] = useState({});
-  const [modalNotice, setModalNotice] = useState("");
-  const [cancelNotice, setCancelNotice] = useState("");
+  const [billing, setBilling] =
+    useState(null);
 
-  const [savingBilling, setSavingBilling] = useState(false);
-  const [cancellingSubscription, setCancellingSubscription] =
+  const [loading, setLoading] =
+    useState(true);
+
+  const [online, setOnline] =
+    useState(true);
+
+  const [errorNotice, setErrorNotice] =
+    useState(null);
+
+  const [successPopup, setSuccessPopup] =
+    useState(null);
+
+  const [showEditModal, setShowEditModal] =
     useState(false);
 
+  const [showCancelModal, setShowCancelModal] =
+    useState(false);
+
+  const [draftDetails, setDraftDetails] =
+    useState({});
+
+  const [savingBilling, setSavingBilling] =
+    useState(false);
+
+  const [
+    cancellingSubscription,
+    setCancellingSubscription,
+  ] = useState(false);
+
   const mutationRef = useRef(false);
-  const loadControllerRef = useRef(null);
-  const loadVersionRef = useRef(0);
 
-  const busy = savingBilling || cancellingSubscription;
+  const loadControllerRef =
+    useRef(null);
 
-  const buttonClass =
-    "inline-flex items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-[#111111] transition hover:border-[#C6A35D] hover:bg-[#FFF9EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A35D] disabled:cursor-not-allowed disabled:opacity-50";
+  const busy =
+    savingBilling ||
+    cancellingSubscription;
 
-  const inputClass =
-    "w-full min-w-0 rounded-xl border border-black/10 bg-[#FCFBF8] px-4 py-3 text-sm text-[#111111] outline-none transition placeholder:text-black/35 focus:border-[#C6A35D] focus:bg-white focus:ring-4 focus:ring-[#C6A35D]/10 disabled:opacity-60";
+  // ==========================================
+  // ERROR HANDLING
+  // ==========================================
 
-  const loadBilling = useCallback(async ({ quiet = false } = {}) => {
-    loadControllerRef.current?.abort();
-
-    const controller = new AbortController();
-    loadControllerRef.current = controller;
-
-    const version = ++loadVersionRef.current;
-    setLoading(true);
-
-    try {
-      const response = await fetch(ACCESS_API, {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-        signal: controller.signal,
+  const showError = useCallback(
+    (message) => {
+      setErrorNotice({
+        id: Date.now(),
+        message,
       });
+    },
+    []
+  );
 
-      const data = await readResponse(
-        response,
-        "Unable to load billing information."
-      );
+  // ==========================================
+  // LOAD BILLING INFORMATION
+  // ==========================================
 
-      if (data.loggedIn === false) {
-        throw new Error("Please sign in to view billing information.");
+  const loadBilling =
+    useCallback(async () => {
+      if (mutationRef.current) {
+        return;
       }
 
-      if (version === loadVersionRef.current) {
-        setBilling(normalizeBilling(data));
-      }
+      loadControllerRef.current?.abort();
 
-      return true;
-    } catch (error) {
-      if (error.name !== "AbortError" && !quiet) {
-        setNotice({
-          type: "error",
-          text: error.message || "Unable to load billing information.",
-        });
-      }
+      const controller =
+        new AbortController();
 
-      return false;
-    } finally {
-      if (version === loadVersionRef.current) {
-        setLoading(false);
+      loadControllerRef.current =
+        controller;
+
+      setLoading(true);
+
+      try {
+        const response = await fetch(
+          ACCESS_API,
+          {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        const data =
+          await readResponse(
+            response,
+            "Unable to load billing information."
+          );
+
+        if (data.loggedIn === false) {
+          throw new Error(
+            "Please sign in to view billing information."
+          );
+        }
+
+        if (
+          !controller.signal.aborted
+        ) {
+          setBilling(
+            normalizeBilling(data)
+          );
+        }
+      } catch (error) {
+        if (
+          error.name !== "AbortError"
+        ) {
+          showError(
+            error.message ||
+              "Unable to load billing information."
+          );
+        }
+      } finally {
+        if (
+          loadControllerRef.current ===
+          controller
+        ) {
+          loadControllerRef.current =
+            null;
+
+          setLoading(false);
+        }
       }
-    }
-  }, []);
+    }, [showError]);
+
+  // ==========================================
+  // NETWORK LISTENERS
+  // ==========================================
 
   useEffect(() => {
     setOnline(navigator.onLine);
-    loadBilling();
 
-    function handleOnline() {
+    void loadBilling();
+
+    const handleOnline = () => {
       setOnline(true);
-    }
+      void loadBilling();
+    };
 
-    function handleOffline() {
+    const handleOffline = () => {
       setOnline(false);
-    }
+    };
 
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
+    window.addEventListener(
+      "online",
+      handleOnline
+    );
+
+    window.addEventListener(
+      "offline",
+      handleOffline
+    );
 
     return () => {
       loadControllerRef.current?.abort();
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
+
+      window.removeEventListener(
+        "online",
+        handleOnline
+      );
+
+      window.removeEventListener(
+        "offline",
+        handleOffline
+      );
     };
   }, [loadBilling]);
 
-  function stopPendingLoad() {
-    loadControllerRef.current?.abort();
-    loadVersionRef.current += 1;
-    setLoading(false);
-  }
+  // ==========================================
+  // EDIT BILLING
+  // ==========================================
 
   function openEditModal() {
     if (!billing || busy) return;
 
-    const details = billing.details;
-
-    // Only use the display name as a fallback when billing names
-    // are absent from the API response.
-    const fallbackParts = details.name.trim().split(/\s+/);
-
     setDraftDetails({
-      ...details,
-      firstName:
-        details.firstName ||
-        (!details.lastName ? fallbackParts.shift() || "" : ""),
-      lastName:
-        details.lastName ||
-        (!details.firstName ? fallbackParts.join(" ") : ""),
+      ...billing.details,
     });
 
-    setModalNotice("");
     setShowEditModal(true);
   }
 
   async function handleSaveBilling(event) {
     event.preventDefault();
 
-    if (mutationRef.current) return;
+    if (mutationRef.current) {
+      return;
+    }
 
     if (!navigator.onLine) {
-      setModalNotice("You are offline. Reconnect and try again.");
+      showError(
+        "You are offline. Reconnect and try again."
+      );
+
       return;
     }
 
     mutationRef.current = true;
-    stopPendingLoad();
-    setSavingBilling(true);
-    setModalNotice("");
 
-    const submitted = { ...draftDetails };
+    loadControllerRef.current?.abort();
+
+    setSavingBilling(true);
 
     try {
-      const response = await fetch(BILLING_API, {
-        method: "PUT",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          billingDetails: {
-            firstName: submitted.firstName || "",
-            lastName: submitted.lastName || "",
-            email: submitted.email || "",
-            phone: submitted.phone || "",
-            country: (submitted.country || "").toUpperCase(),
-            countryName: submitted.countryName || "",
-            addressLine1: submitted.line1 || "",
-            addressLine2: submitted.line2 || "",
-            city: submitted.city || "",
-            postalCode: submitted.postalCode || "",
+      const response = await fetch(
+        BILLING_API,
+        {
+          method: "PUT",
+          credentials: "same-origin",
+
+          headers: {
+            "Content-Type":
+              "application/json",
           },
-        }),
+
+          body: JSON.stringify({
+            billingDetails: {
+              firstName:
+                draftDetails.firstName || "",
+
+              lastName:
+                draftDetails.lastName || "",
+
+              email:
+                draftDetails.email || "",
+
+              phone:
+                draftDetails.phone || "",
+
+              country:
+                (
+                  draftDetails.country ||
+                  ""
+                ).toUpperCase(),
+
+              countryName:
+                draftDetails.countryName ||
+                "",
+
+              addressLine1:
+                draftDetails.line1 || "",
+
+              addressLine2:
+                draftDetails.line2 || "",
+
+              city:
+                draftDetails.city || "",
+
+              postalCode:
+                draftDetails.postalCode ||
+                "",
+            },
+          }),
+        }
+      );
+
+      const data =
+        await readResponse(
+          response,
+          "Unable to update billing details."
+        );
+
+      setBilling((previous) => {
+        if (!previous) {
+          return previous;
+        }
+
+        const saved =
+          data.billingDetails || {};
+
+        const details = {
+          ...previous.details,
+
+          firstName:
+            saved.firstName ??
+            draftDetails.firstName,
+
+          lastName:
+            saved.lastName ??
+            draftDetails.lastName,
+
+          email:
+            saved.email ??
+            draftDetails.email,
+
+          phone:
+            saved.phone ??
+            draftDetails.phone,
+
+          country:
+            saved.country ??
+            draftDetails.country,
+
+          countryName:
+            saved.countryName ??
+            draftDetails.countryName,
+
+          line1:
+            saved.addressLine1 ??
+            draftDetails.line1,
+
+          line2:
+            saved.addressLine2 ??
+            draftDetails.line2,
+
+          city:
+            saved.city ??
+            draftDetails.city,
+
+          postalCode:
+            saved.postalCode ??
+            draftDetails.postalCode,
+        };
+
+        details.name = [
+          details.firstName,
+          details.lastName,
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        return {
+          ...previous,
+          details,
+        };
       });
-
-      const data = await readResponse(
-        response,
-        "Unable to update billing details."
-      );
-
-      const saved = data.billingDetails || {};
-
-      // Show the saved result immediately, without waiting for
-      // another access API request.
-      setBilling((previous) =>
-        previous
-          ? {
-              ...previous,
-              details: {
-                ...previous.details,
-                firstName: saved.firstName ?? submitted.firstName,
-                lastName: saved.lastName ?? submitted.lastName,
-                name: [
-                  saved.firstName ?? submitted.firstName,
-                  saved.lastName ?? submitted.lastName,
-                ]
-                  .filter(Boolean)
-                  .join(" "),
-                email: saved.email ?? submitted.email,
-                phone: saved.phone ?? submitted.phone,
-                country: saved.country ?? submitted.country,
-                countryName:
-                  saved.countryName ?? submitted.countryName,
-                line1: saved.addressLine1 ?? submitted.line1,
-                line2: saved.addressLine2 ?? submitted.line2,
-                city: saved.city ?? submitted.city,
-                postalCode: saved.postalCode ?? submitted.postalCode,
-              },
-            }
-          : previous
-      );
 
       setShowEditModal(false);
-      setNotice({
-        type: "success",
-        text: data.message || "Billing details updated successfully.",
+
+      setSuccessPopup({
+        title:
+          "Billing details updated!",
+
+        description:
+          "Your billing information has been saved successfully.",
       });
     } catch (error) {
-      setModalNotice(
-        error.message || "Unable to save billing details. Please retry."
+      showError(
+        error.message ||
+          "Unable to update billing details."
       );
     } finally {
       mutationRef.current = false;
+
       setSavingBilling(false);
     }
   }
 
+  // ==========================================
+  // CANCEL SUBSCRIPTION
+  // ==========================================
+
   async function handleCancelSubscription() {
-if (mutationRef.current) return;
+    if (mutationRef.current) {
+      return;
+    }
 
     if (!navigator.onLine) {
-      setCancelNotice("You are offline. Reconnect and try again.");
+      showError(
+        "You are offline. Reconnect and try again."
+      );
+
       return;
     }
 
     mutationRef.current = true;
-    stopPendingLoad();
+
+    loadControllerRef.current?.abort();
+
     setCancellingSubscription(true);
-    setCancelNotice("");
 
     try {
-      const response = await fetch(CANCEL_API, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { Accept: "application/json" },
+      const response = await fetch(
+        CANCEL_API,
+        {
+          method: "POST",
+          credentials: "same-origin",
+
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
+
+      const data =
+        await readResponse(
+          response,
+          "Unable to cancel subscription."
+        );
+
+      // Keep the paid plan active until expiry.
+
+      setBilling((previous) => {
+        if (!previous) return previous;
+
+        return {
+          ...previous,
+
+          cancelAtPeriodEnd: true,
+
+          cancellationDate:
+            data.cancellationDate ||
+            data.accessEndsAt ||
+            previous.endDate,
+
+          endDate:
+            data.accessEndsAt ||
+            previous.endDate,
+
+          canCancel: false,
+        };
       });
-
-      const data = await readResponse(
-        response,
-        "Unable to cancel your subscription."
-      );
-
-      setBilling((previous) =>
-        previous
-          ? {
-              ...previous,
-              planName: "Free",
-              status: "inactive",
-              isFree: true,
-              isOneTime: false,
-              canCancel: false,
-              cycle: "No paid subscription",
-              endDate: null,
-              paymentStatus: "Not available",
-              cancelAtPeriodEnd: false,
-              cancellationDate: null,
-            }
-          : previous
-      );
 
       setShowCancelModal(false);
-      setNotice({
-        type: "success",
-        text:
-          data.message ||
-          "Subscription cancelled. Your account is now on the free plan.",
+
+      setSuccessPopup({
+        title:
+          "Cancellation scheduled!",
+
+        description:
+          "Automatic renewal is disabled. You can continue downloading CVs until your subscription expires, subject to your remaining download quota.",
       });
     } catch (error) {
-      setCancelNotice(
+      showError(
         error.message ||
-          "Unable to cancel your subscription. Please retry."
+          "Unable to schedule cancellation."
       );
     } finally {
       mutationRef.current = false;
+
       setCancellingSubscription(false);
     }
   }
 
+  // ==========================================
+  // INVOICE
+  // ==========================================
+
+  function handleInvoice(invoice) {
+    try {
+      downloadInvoice(
+        invoice,
+        billing
+      );
+    } catch (error) {
+      showError(
+        error.message ||
+          "Unable to download invoice."
+      );
+    }
+  }
+
+  // ==========================================
+  // BILLING INFORMATION ROWS
+  // ==========================================
+
+  const billingRows = useMemo(
+    () =>
+      billing
+        ? [
+            [
+              "Full name",
+              billing.details.name,
+            ],
+
+            [
+              "Billing email",
+              billing.details.email,
+            ],
+
+            [
+              "Phone number",
+              billing.details.phone,
+            ],
+
+            [
+              "Billing address",
+              [
+                billing.details.line1,
+                billing.details.line2,
+                billing.details.city,
+                billing.details.postalCode,
+                billing.details.countryName ||
+                  billing.details.country,
+              ]
+                .filter(Boolean)
+                .join(", "),
+            ],
+          ]
+        : [],
+    [billing]
+  );
+
+  // ==========================================
+  // PAGE
+  // ==========================================
+
   return (
-    <>
-      <main className="min-w-0 space-y-6 text-[#111111]">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <main
+      className="
+        w-full
+        min-w-0
+        pb-10
+        text-[var(--qd-text-primary)]
+      "
+    >
+      <div
+        className="
+          mx-auto
+          w-full
+          max-w-[1480px]
+          space-y-7
+          lg:space-y-8
+        "
+      >
+        {/* HEADER */}
+
+        <motion.section
+          initial={
+            reducedMotion
+              ? false
+              : {
+                  opacity: 0,
+                  y: 14,
+                }
+          }
+          animate={{
+            opacity: 1,
+            y: 0,
+          }}
+          transition={{
+            duration: 0.5,
+            ease: EASE,
+          }}
+          className={`${panel} overflow-hidden rounded-[20px]`}
+        >
+          <div
+            className="
+              grid
+              min-w-0
+              items-center
+              gap-6
+              px-6
+              py-8
+              sm:px-9
+              sm:py-10
+              lg:grid-cols-[1.2fr_.8fr]
+              lg:px-11
+            "
+          >
+            <div className="min-w-0">
+              <p
+                className="
+                  inline-flex
+                  items-center
+                  gap-2
+                  text-[11px]
+                  font-semibold
+                  uppercase
+                  tracking-[.12em]
+                  text-[var(--qd-text-secondary)]
+                "
+              >
+                <CreditCard
+                  size={16}
+                  className="text-[var(--qd-accent)]"
+                />
+
+                Subscription & Billing
+              </p>
+
+              <h1
+                className="
+                  mt-5
+                  max-w-[650px]
+                  text-[clamp(28px,3vw,42px)]
+                  font-semibold
+                  leading-[1.16]
+                  tracking-[-.055em]
+                "
+              >
+                Your plan,{" "}
+                <span className="text-[var(--qd-accent)]">
+                  clearly managed.
+                </span>
+              </h1>
+
+              <p
+                className="
+                  mt-4
+                  max-w-[500px]
+                  text-[13px]
+                  leading-[1.85]
+                  text-[var(--qd-text-secondary)]
+                "
+              >
+                Review your subscription,
+                manage billing details, and
+                access your invoice history
+                in one secure workspace.
+              </p>
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href="/pricing"
+                  className={primary}
+                  style={primaryText}
+                >
+                  View plans
+
+                  <ArrowUpRight size={16} />
+                </Link>
+
+                <Link
+                  href="/dashboard/cvs"
+                  className={secondary}
+                >
+                  My CVs
+
+                  <ArrowRight size={16} />
+                </Link>
+              </div>
+            </div>
+
+            {/* ANIMATED ILLUSTRATION */}
+
+            <div
+              aria-hidden="true"
+              className="
+                relative
+                mx-auto
+                hidden
+                h-[240px]
+                w-full
+                max-w-[320px]
+                lg:block
+              "
+            >
+              <motion.div
+                initial={{
+                  opacity: 0,
+                  rotate: -9,
+                  y: 18,
+                }}
+                animate={{
+                  opacity: 1,
+                  rotate: -9,
+                  y: 0,
+                }}
+                className="
+                  absolute
+                  left-[12%]
+                  top-[8%]
+                  h-[190px]
+                  w-[150px]
+                  rounded-xl
+                  border
+                  border-[var(--qd-border)]
+                  bg-[var(--qd-background-soft)]
+                "
+              />
+
+              <motion.div
+                initial={{
+                  opacity: 0,
+                  y: 30,
+                }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                }}
+                className="
+                  absolute
+                  right-[14%]
+                  top-[6%]
+                  flex
+                  h-[215px]
+                  w-[160px]
+                  items-center
+                  justify-center
+                  rounded-xl
+                  border
+                  border-[var(--qd-border)]
+                  bg-[var(--qd-surface)]
+                  shadow-xl
+                "
+              >
+                <motion.div
+                  animate={
+                    reducedMotion
+                      ? undefined
+                      : {
+                          y: [0, -5, 0],
+                        }
+                  }
+                  transition={{
+                    duration: 5,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                >
+                  <ReceiptText
+                    size={64}
+                    strokeWidth={1.3}
+                    className="text-[var(--qd-accent)]"
+                  />
+                </motion.div>
+              </motion.div>
+            </div>
+          </div>
+        </motion.section>
+
+        {/* REFRESH */}
+
+        <div
+          className="
+            flex
+            flex-wrap
+            items-center
+            justify-between
+            gap-4
+          "
+        >
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8A6A35]">
-              Your account
-            </p>
+            <h2 className="text-lg font-semibold">
+              Your billing workspace
+            </h2>
 
-            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-              Subscription & Billing
-            </h1>
-
-            <p className="mt-2 text-sm leading-6 text-black/55">
-              Manage your plan, billing details and payment activity.
+            <p className="mt-1 text-xs text-[var(--qd-text-secondary)]">
+              Subscription information,
+              payment records and invoices.
             </p>
           </div>
 
           <button
             type="button"
-            className={buttonClass}
             disabled={loading || busy || !online}
-            onClick={() => {
-              setNotice(null);
-              loadBilling();
-            }}
+            onClick={() => loadBilling()}
+            className={secondary}
           >
-            <Icon
-              name="refresh"
-              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-            />
-            {loading ? "Refreshing..." : "Refresh"}
+            {loading
+              ? <Spinner />
+              : <RefreshCw size={16} />}
+
+            Refresh
           </button>
         </div>
 
         {!online && (
           <div
             role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800"
+            className="
+              rounded-xl
+              border
+              border-amber-500/20
+              bg-amber-500/10
+              p-4
+              text-xs
+              text-amber-600
+            "
           >
-            You are offline. Reconnect to save changes or cancel your
-            subscription.
+            You are offline. Reconnect
+            to manage your subscription.
           </div>
         )}
 
-        {notice && (
-          <div
-            role={notice.type === "error" ? "alert" : "status"}
-            className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm leading-6 ${
-              notice.type === "error"
-                ? "border-red-200 bg-red-50 text-red-700"
-                : notice.type === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-[#C6A35D]/30 bg-[#FFF9EF] text-[#8A6A35]"
-            }`}
-          >
-            <p>{notice.text}</p>
-
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              aria-label="Dismiss notification"
-              className="shrink-0 rounded-md p-1 hover:bg-black/5"
-            >
-              <Icon name="close" className="h-4 w-4" />
-            </button>
-          </div>
-        )}
+        {/* LOADING */}
 
         {loading && !billing ? (
-          <div role="status" className="animate-pulse space-y-5">
-            <span className="sr-only">Loading billing information</span>
-            <div className="h-56 rounded-3xl bg-black/10" />
+          <div className="space-y-5 animate-pulse">
+            <div className="h-44 rounded-xl bg-[var(--qd-background-muted)]" />
 
             <div className="grid gap-4 sm:grid-cols-3">
               {[1, 2, 3].map((item) => (
                 <div
                   key={item}
-                  className="h-28 rounded-2xl bg-black/5"
+                  className="h-28 rounded-xl bg-[var(--qd-background-muted)]"
                 />
               ))}
             </div>
-
-            <div className="h-48 rounded-2xl bg-black/5" />
           </div>
         ) : !billing ? (
-          <div className="rounded-2xl border border-black/10 bg-white p-6">
-            <p className="text-sm text-black/60">
-              Billing information could not be loaded. Click Refresh to
-              retry.
+          <section className={`${panel} p-6`}>
+            <p className="text-sm text-[var(--qd-text-secondary)]">
+              Billing information could not
+              be loaded. Please refresh.
             </p>
-          </div>
+          </section>
         ) : (
           <>
-            <section className="relative overflow-hidden rounded-3xl bg-[#111111] p-6 text-white sm:p-8">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border-[45px] border-[#C6A35D]/10"
-              />
+            {/* CURRENT PLAN */}
 
-              <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+            <section
+              className={`${panel} p-5 sm:p-7`}
+            >
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D9BD88]">
-                      Current plan
-                    </p>
-                    <StatusBadge status={billing.status} />
-                  </div>
-
-                  <h2 className="mt-4 break-words text-2xl font-semibold sm:text-3xl">
-                    CV Builder
-                    <span className="ml-2 font-normal text-white/60">
-                      / {billing.planName}
-                    </span>
-                  </h2>
-
-                  <p className="mt-3 text-sm text-white/65">
-                    {billing.cycle}
-                    {billing.isOneTime && " — no automatic renewal"}
+                  <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-[var(--qd-text-muted)]">
+                    Current plan
                   </p>
 
-                  <p className="mt-4 text-xs leading-6 text-white/65">
-                    {billing.isFree
-                      ? "Choose a plan to activate paid CV Builder access."
-                      : billing.cancelAtPeriodEnd
-                        ? `Cancellation scheduled for ${formatDate(
-                            billing.cancellationDate || billing.endDate
-                          )}`
-                        : `Access / current period ends: ${formatDate(
-                            billing.endDate
-                          )}`}
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <h2 className="text-[25px] font-semibold sm:text-[31px]">
+                      {billing.planName}
+                    </h2>
+
+                    <Status value={billing.status} />
+
+                    {billing.cancelAtPeriodEnd && (
+                      <span
+                        className="
+                          rounded-md
+                          border
+                          border-amber-500/25
+                          bg-amber-500/10
+                          px-2.5
+                          py-1
+                          text-[11px]
+                          font-medium
+                          text-amber-600
+                        "
+                      >
+                        Renewal cancelled
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="mt-2 text-[13px] text-[var(--qd-text-secondary)]">
+                    {billing.cycle}
+                  </p>
+
+                  <p className="mt-3 text-xs text-[var(--qd-text-muted)]">
+                    {billing.cancelAtPeriodEnd
+                      ? `Cancellation scheduled for ${formatDate(
+                          billing.cancellationDate ||
+                          billing.endDate
+                        )}`
+                      : `Access / period ends: ${formatDate(
+                          billing.endDate
+                        )}`}
                   </p>
                 </div>
 
                 <Link
                   href="/pricing"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#C6A35D] px-5 py-3 text-sm font-bold text-[#111111] transition hover:bg-[#D6B77A]"
+                  className={secondary}
                 >
-                  View plans
-                  <Icon name="arrow" className="h-4 w-4" />
+                  Explore plans
+
+                  <ChevronRight size={16} />
                 </Link>
               </div>
             </section>
 
-            <div className="grid min-w-0 gap-4 sm:grid-cols-3">
+            {/* BILLING OVERVIEW */}
+
+            <section
+              className={`${panel} grid grid-cols-1 divide-y divide-[var(--qd-border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0`}
+            >
               {[
                 {
                   label: "Billing cycle",
                   value: billing.cycle,
-                  icon: "receipt",
+                  icon: RefreshCw,
                 },
                 {
                   label: "Access / period end",
-                  value: formatDate(billing.endDate),
-                  icon: "calendar",
+                  value: formatDate(
+                    billing.endDate
+                  ),
+                  icon: CalendarDays,
                 },
                 {
-                  label: "Last payment status",
-                  value: billing.paymentStatus,
-                  icon: "receipt",
+                  label: "Last payment",
+                  value: formatStatus(
+                    billing.paymentStatus
+                  ),
+                  icon: CreditCard,
                 },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="min-w-0 rounded-2xl border border-black/[0.06] bg-white p-5"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs text-black/50">{item.label}</p>
+              ].map((item) => {
+                const Icon = item.icon;
 
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F7F2E8] text-[#8A6A35]">
-                      <Icon name={item.icon} className="h-4 w-4" />
+                return (
+                  <div
+                    key={item.label}
+                    className="p-5"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs text-[var(--qd-text-secondary)]">
+                        {item.label}
+                      </p>
+
+                      <Icon
+                        size={17}
+                        className="text-[var(--qd-accent)]"
+                      />
                     </div>
+
+                    <p className="mt-4 break-words text-lg font-semibold">
+                      {item.value}
+                    </p>
                   </div>
+                );
+              })}
+            </section>
 
-                  <p className="mt-3 break-words text-base font-bold capitalize">
-                    {String(item.value).replaceAll("_", " ")}
-                  </p>
-                </div>
-              ))}
-            </div>
+            {/* BILLING DETAILS */}
 
-            <section className="rounded-2xl border border-black/[0.06] bg-white p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <section className={panel}>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--qd-border)] p-5 sm:p-6">
                 <div>
-                  <h2 className="text-base font-bold">Billing details</h2>
-                  <p className="mt-1 text-xs leading-5 text-black/50">
-                    Your billing contact and address.
+                  <h2 className="text-base font-semibold">
+                    Billing details
+                  </h2>
+
+                  <p className="mt-1 text-xs text-[var(--qd-text-secondary)]">
+                    Your billing contact and
+                    address information.
                   </p>
                 </div>
 
@@ -961,282 +2090,427 @@ if (mutationRef.current) return;
                   type="button"
                   disabled={busy || loading || !online}
                   onClick={openEditModal}
-                  className={buttonClass}
+                  className={secondary}
                 >
-                  <Icon name="edit" className="h-4 w-4" />
+                  <Pencil size={16} />
+
                   Edit details
                 </button>
               </div>
 
-              <dl className="mt-6 grid gap-6 text-sm sm:grid-cols-2">
-                {[
-                  ["Full name", billing.details.name],
-                  ["Billing email", billing.details.email],
-                  ["Phone number", billing.details.phone],
-                  [
-                    "Billing address",
-                    [
-                      billing.details.line1,
-                      billing.details.line2,
-                      billing.details.city,
-                      billing.details.postalCode,
-                      billing.details.countryName ||
-                        billing.details.country,
-                    ]
-                      .filter(Boolean)
-                      .join(", "),
-                  ],
-                ].map(([label, value]) => (
-                  <div key={label} className="min-w-0">
-                    <dt className="text-xs text-black/50">{label}</dt>
-                    <dd className="mt-2 break-words font-medium leading-6">
-                      {value || "Not provided"}
-                    </dd>
-                  </div>
-                ))}
+              <dl className="grid gap-6 p-5 sm:grid-cols-2 sm:p-6">
+                {billingRows.map(
+                  ([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs text-[var(--qd-text-muted)]">
+                        {label}
+                      </dt>
+
+                      <dd className="mt-2 break-words text-sm font-medium">
+                        {display(value)}
+                      </dd>
+                    </div>
+                  )
+                )}
               </dl>
             </section>
 
-            <section className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white">
-              <div className="border-b border-black/5 p-5 sm:p-6">
-                <h2 className="text-base font-bold">Billing history</h2>
-                <p className="mt-1 text-xs leading-5 text-black/50">
-                  Billing records available for your account.
+            {/* INVOICE HISTORY */}
+
+            <section className={panel}>
+              <div className="border-b border-[var(--qd-border)] p-5 sm:p-6">
+                <h2 className="text-base font-semibold">
+                  Invoice history
+                </h2>
+
+                <p className="mt-1 text-xs text-[var(--qd-text-secondary)]">
+                  Download available invoices
+                  from your account.
                 </p>
               </div>
 
               {billing.history.length ? (
-                <div className="divide-y divide-black/5">
-                  {billing.history.map((record, index) => (
-                    <div
-                      key={record.id || record._id || index}
-                      className="flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0">
-                        <p className="break-words text-sm font-semibold">
-                          {record.description || "Billing record"}
-                        </p>
-                        <p className="mt-1 text-xs text-black/50">
-                          {formatDate(record.date)}
-                        </p>
+                <div className="divide-y divide-[var(--qd-border)]">
+                  {billing.history.map(
+                    (invoice, index) => (
+                      <div
+                        key={
+                          invoice.id ||
+                          invoice._id ||
+                          index
+                        }
+                        className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--qd-background-soft)]">
+                            <ReceiptText
+                              size={20}
+                              className="text-[var(--qd-accent)]"
+                            />
+                          </span>
 
-                        {record.number && (
-                          <p className="mt-1 text-xs text-black/50">
-                            {record.number}
-                          </p>
-                        )}
-                      </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">
+                              {invoice.description ||
+                                "Invoice"}
+                            </p>
 
-                      <div>
-                        <StatusBadge status={record.status} />
+                            <p className="mt-1 text-xs text-[var(--qd-text-muted)]">
+                              {formatDate(
+                                invoice.date ||
+                                invoice.createdAt
+                              )}
+                            </p>
+
+                            <p className="mt-1 text-xs text-[var(--qd-text-muted)]">
+                              {invoice.number ||
+                                "No invoice number"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <Status
+                            value={invoice.status}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleInvoice(invoice)
+                            }
+                            className={secondary}
+                          >
+                            <Download size={16} />
+
+                            Invoice PDF
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  )}
                 </div>
               ) : (
-                <div className="p-5 sm:p-6">
-                  <p className="text-sm text-black/55">
-                    {billing.historyAvailable
-                      ? "No billing records found."
-                      : "Detailed billing history is not available yet."}
-                  </p>
-                </div>
+                <p className="p-6 text-sm text-[var(--qd-text-secondary)]">
+                  {billing.historyAvailable
+                    ? "No invoices found."
+                    : "Invoice history is not available yet."}
+                </p>
               )}
             </section>
 
-            <section className="flex flex-col justify-between gap-4 rounded-2xl border border-black/[0.06] bg-[#F7F2E8]/60 p-5 sm:flex-row sm:items-center sm:p-6">
-              <div>
-                <h2 className="text-sm font-bold">
+            {/* MANAGE SUBSCRIPTION */}
+
+            <section
+              className={`${panel} flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6`}
+            >
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold">
                   Manage your subscription
                 </h2>
 
-                <p className="mt-1 max-w-xl text-xs leading-6 text-black/55">
+                <p className="mt-2 max-w-xl text-xs leading-6 text-[var(--qd-text-secondary)]">
                   {billing.isOneTime
                     ? "Your one-time plan does not renew automatically."
                     : billing.isFree
-                      ? "You do not have an active paid subscription."
-                      : billing.canCancel
-                        ? "Cancellation ends your paid access immediately and returns your account to the free plan."
-                        : "There is no subscription available to cancel."}
+                      ? "You do not currently have an active paid subscription."
+                      : billing.cancelAtPeriodEnd
+                        ? `Auto-renewal is disabled. Your CV downloads remain available until ${formatDate(
+                            billing.endDate
+                          )}, subject to your remaining quota.`
+                        : billing.canCancel
+                          ? "Cancel automatic renewal without losing access to your current paid period."
+                          : "There is no active subscription available to cancel."}
                 </p>
               </div>
-<button
-  type="button"
-  disabled={busy || loading || !online}
-  onClick={() => {
-    setCancelNotice("");
-    setShowCancelModal(true);
-  }}
-  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:cursor-not-allowed disabled:opacity-50"
->
-  Cancel subscription
-</button>
+
+              <button
+                type="button"
+                disabled={
+                  !billing.canCancel ||
+                  busy ||
+                  loading ||
+                  !online
+                }
+                onClick={() =>
+                  setShowCancelModal(true)
+                }
+                className="
+                  inline-flex
+                  min-h-11
+                  items-center
+                  justify-center
+                  gap-2
+                  rounded-[10px]
+                  border
+                  border-red-500/25
+                  bg-[var(--qd-surface)]
+                  px-4
+                  text-[13px]
+                  font-semibold
+                  text-red-500
+                  hover:bg-red-500/10
+                  disabled:opacity-40
+                "
+              >
+                <AlertTriangle size={16} />
+
+                Cancel subscription
+              </button>
             </section>
           </>
         )}
-      </main>
+      </div>
 
-      {showEditModal && (
-        <Modal
-          title="Edit billing details"
-          description="Update your billing contact and address."
-          icon="user"
-          busy={savingBilling}
-          onClose={() => setShowEditModal(false)}
-        >
-          <form
-            onSubmit={handleSaveBilling}
-            className="flex min-h-0 flex-1 flex-col"
+      {/* EDIT BILLING MODAL */}
+
+      <AnimatePresence>
+        {showEditModal && (
+          <Modal
+            key="edit"
+            title="Edit billing details"
+            description="Update your billing contact and address."
+            icon={Pencil}
+            busy={savingBilling}
+            onClose={() =>
+              setShowEditModal(false)
+            }
           >
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                {fields.map((field) => (
-                  <div
-                    key={field.key}
-                    className={
-                      field.wide
-                        ? "min-w-0 sm:col-span-2"
-                        : "min-w-0"
-                    }
-                  >
-                    <label
-                      htmlFor={`billing-${field.key}`}
-                      className="mb-2 block text-sm font-medium"
-                    >
-                      {field.label}
-                    </label>
+            <form
+              onSubmit={handleSaveBilling}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {fields.map((field) => (
+                    <div key={field.key}>
+                      <label
+                        htmlFor={`billing-${field.key}`}
+                        className="mb-2 block text-xs font-semibold"
+                      >
+                        {field.label}
+                      </label>
 
-                    <input
-                      id={`billing-${field.key}`}
-                      name={field.key}
-                      type={field.type}
-                      autoComplete={field.autoComplete}
-                      maxLength={field.maxLength}
-                      pattern={field.pattern}
-                      title={
-                        field.key === "country"
-                          ? "Enter a two-letter country code, such as GB, PK or SA."
-                          : undefined
-                      }
-                      value={draftDetails[field.key] || ""}
-                      disabled={savingBilling}
-                      placeholder={
-                        field.placeholder ||
-                        `Enter ${field.label.toLowerCase()}`
-                      }
-                      onChange={(event) => {
-                        const value =
-                          field.key === "country"
-                            ? event.target.value.toUpperCase()
-                            : event.target.value;
+                      <input
+                        id={`billing-${field.key}`}
+                        type={field.type}
+                        value={
+                          draftDetails[
+                            field.key
+                          ] || ""
+                        }
+                        disabled={savingBilling}
+                        onChange={(event) =>
+                          setDraftDetails(
+                            (previous) => ({
+                              ...previous,
 
-                        setModalNotice("");
-                        setDraftDetails((previous) => ({
-                          ...previous,
-                          [field.key]: value,
-                        }));
-                      }}
-                      className={inputClass}
-                    />
-                  </div>
-                ))}
+                              [field.key]:
+                                field.key ===
+                                "country"
+                                  ? event.target.value.toUpperCase()
+                                  : event.target.value,
+                            })
+                          )
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <p className="text-xs leading-5 text-black/50">
-                Billing email is separate from your login email.
-              </p>
-
-              {modalNotice && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"
+              <div className="flex flex-col-reverse gap-3 border-t border-[var(--qd-border)] p-5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  disabled={savingBilling}
+                  onClick={() =>
+                    setShowEditModal(false)
+                  }
+                  className={secondary}
                 >
-                  {modalNotice}
-                </div>
-              )}
+                  Close
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={
+                    savingBilling || !online
+                  }
+                  className={primary}
+                  style={primaryText}
+                >
+                  {savingBilling ? (
+                    <Spinner />
+                  ) : (
+                    <CheckCircle2
+                      size={16}
+                    />
+                  )}
+
+                  {savingBilling
+                    ? "Saving..."
+                    : "Save changes"}
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
+
+        {/* CANCEL CONFIRMATION */}
+
+        {showCancelModal && (
+          <Modal
+            key="cancel"
+            title="Cancel automatic renewal?"
+            description="Your existing paid access will remain available until expiry."
+            icon={AlertTriangle}
+            danger
+            busy={cancellingSubscription}
+            onClose={() =>
+              setShowCancelModal(false)
+            }
+          >
+            <div className="p-5 sm:p-6">
+              <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4">
+                <h3 className="text-sm font-semibold text-red-500">
+                  Your plan will not renew
+                  automatically.
+                </h3>
+
+                <p className="mt-3 text-xs leading-6 text-[var(--qd-text-secondary)]">
+                  You can continue downloading
+                  CVs until{" "}
+                  <strong>
+                    {formatDate(
+                      billing?.endDate
+                    )}
+                  </strong>
+                  , subject to your remaining
+                  download quota.
+                </p>
+              </div>
+
+              <p className="mt-4 text-xs leading-6 text-[var(--qd-text-secondary)]">
+                Your existing CVs, billing
+                details and invoice history
+                will remain in your account.
+              </p>
             </div>
 
-            <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-black/[0.06] bg-white p-5 sm:flex-row sm:justify-end sm:px-6">
+            <div className="flex flex-col-reverse gap-3 border-t border-[var(--qd-border)] p-5 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                disabled={savingBilling}
-                onClick={() => setShowEditModal(false)}
-                className={buttonClass}
+                disabled={
+                  cancellingSubscription
+                }
+                onClick={() =>
+                  setShowCancelModal(false)
+                }
+                className={secondary}
               >
-                Close
+                Keep subscription
               </button>
 
               <button
-                type="submit"
-                disabled={savingBilling || !online}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C6A35D] px-6 py-3 text-sm font-bold text-[#111111] transition hover:bg-[#B89450] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A6A35] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                disabled={
+                  cancellingSubscription ||
+                  !online
+                }
+                onClick={
+                  handleCancelSubscription
+                }
+                className="
+                  inline-flex
+                  min-h-11
+                  items-center
+                  justify-center
+                  gap-2
+                  rounded-xl
+                  bg-red-600
+                  px-5
+                  text-sm
+                  font-semibold
+                  text-white
+                  hover:bg-red-700
+                  disabled:opacity-50
+                "
               >
-                {savingBilling && <Spinner />}
-                {savingBilling ? "Saving..." : "Save changes"}
+                {cancellingSubscription ? (
+                  <Spinner />
+                ) : (
+                  <AlertTriangle
+                    size={16}
+                  />
+                )}
+
+                {cancellingSubscription
+                  ? "Scheduling..."
+                  : "Confirm cancellation"}
               </button>
             </div>
-          </form>
-        </Modal>
-      )}
+          </Modal>
+        )}
 
-      {showCancelModal && (
-        <Modal
-          title="Cancel subscription?"
-          description="Please review what happens when you cancel."
-          icon="warning"
-          busy={cancellingSubscription}
-          onClose={() => setShowCancelModal(false)}
-        >
-          <div className="min-h-0 space-y-5 overflow-y-auto p-5 sm:p-6">
-            <div className="rounded-xl border border-red-100 bg-red-50 p-4">
-              <p className="text-sm font-semibold text-red-800">
-                Your paid CV Builder access will end immediately.
-              </p>
-              <p className="mt-2 text-sm leading-6 text-red-700">
-                Your account will return to the free plan. This action
-                does not issue a refund.
-              </p>
-            </div>
+        {/* SUCCESS POPUP */}
 
-            <p className="text-sm leading-6 text-black/60">
-              Your saved CVs, billing details and order history will
-              remain in your account.
-            </p>
+        {successPopup && (
+          <Modal
+            key="success"
+            title={successPopup.title}
+            description={
+              successPopup.description
+            }
+            icon={CheckCircle2}
+            onClose={() =>
+              setSuccessPopup(null)
+            }
+          >
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
+                <CheckCircle2
+                  size={20}
+                  className="shrink-0 text-emerald-500"
+                />
 
-            {cancelNotice && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"
-              >
-                {cancelNotice}
+                <p className="text-xs leading-6 text-[var(--qd-text-secondary)]">
+                  {successPopup.description}
+                </p>
               </div>
-            )}
-          </div>
 
-          <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-black/[0.06] p-5 sm:flex-row sm:justify-end sm:px-6">
-            <button
-              type="button"
-              disabled={cancellingSubscription}
-              onClick={() => setShowCancelModal(false)}
-              className={buttonClass}
-            >
-              Keep subscription
-            </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSuccessPopup(null)
+                }
+                className={`${primary} mt-6 w-full`}
+                style={primaryText}
+              >
+                OK
 
-            <button
-              type="button"
-              disabled={cancellingSubscription || !online}
-              onClick={handleCancelSubscription}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {cancellingSubscription && <Spinner />}
-              {cancellingSubscription
-                ? "Cancelling..."
-                : "Yes, cancel subscription"}
-            </button>
-          </div>
-        </Modal>
-      )}
-    </>
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* ERROR NOTIFICATION */}
+
+      <AnimatePresence>
+        {errorNotice && (
+          <ErrorToast
+            key={errorNotice.id}
+            message={
+              errorNotice.message
+            }
+            onClose={() =>
+              setErrorNotice(null)
+            }
+          />
+        )}
+      </AnimatePresence>
+    </main>
   );
 }

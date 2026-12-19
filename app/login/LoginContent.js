@@ -1855,16 +1855,8 @@ export default function LoginContent() {
                     </label>
 
                     {mode === "login" && (
-                      <a
-                        href="#forgot-password"
-                        onClick={(event) => {
-                          event.preventDefault();
-
-                          notify(
-                            "Password reset will be available soon.",
-                            "success"
-                          );
-                        }}
+                      <Link
+                        href="/forgot-password"
                         className="
                           text-[12px]
                           font-semibold
@@ -1879,7 +1871,7 @@ export default function LoginContent() {
                         "
                       >
                         Forgot Password?
-                      </a>
+                      </Link>
                     )}
                   </div>
 

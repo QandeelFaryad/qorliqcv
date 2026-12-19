@@ -126,6 +126,18 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    passwordResetTokenHash: {
+      type: String,
+      default: undefined,
+      select: false,
+    },
+
+    passwordResetExpiresAt: {
+      type: Date,
+      default: undefined,
+      select: false,
+    },
+
     image: {
       type: String,
       default: "",

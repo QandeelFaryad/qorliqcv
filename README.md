@@ -64,6 +64,16 @@ npm install
 
 Create a .env.local file and configure the environment variables used by the project, including MongoDB, NextAuth, Google authentication, and Stripe credentials.
 
+Password reset emails use Gmail SMTP via Nodemailer. Configure these server-only variables in `.env.local` and in your production hosting environment:
+
+```env
+SMTP_USER=your-gmail-address@gmail.com
+SMTP_APP_PASSWORD=your-16-character-google-app-password
+SMTP_FROM=QORLIQ CV <your-gmail-address@gmail.com>
+```
+
+Create an App Password in your Google Account (2-Step Verification must be enabled); do not use your regular Gmail password. `SMTP_FROM` is optional and defaults to `SMTP_USER`. The reset link uses `NEXTAUTH_URL` (or `NEXT_PUBLIC_SITE_URL` if unset), which must be the public HTTPS origin in production. Reset tokens expire after 15 minutes and are stored only as SHA-256 hashes. The rate-limit collection uses a MongoDB TTL index on `expiresAt`; ensure the index is deployed in production.
+
 Start the development server:
 npm run dev
 

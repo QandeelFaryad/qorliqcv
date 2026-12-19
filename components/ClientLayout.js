@@ -17,6 +17,8 @@ export default function ClientLayout({ children }) {
     "/login",
     '/adfront',
     '/dashboard',
+    '/forgot-password',
+    '/reset-password',
   ];
 
   const shouldHideNavbarFooter = hideNavbarFooterRoutes.some((route) =>

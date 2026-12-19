@@ -751,7 +751,6 @@ function ProfileMenuLink({
 
 export default function DashboardHeader({
   onMobileMenuOpen,
-  onLogout,
 
   // Independent dashboard theme
   theme = "light",
@@ -803,6 +802,10 @@ export default function DashboardHeader({
     loading: true,
     error: "",
   });
+
+  const [navbarHidden, setNavbarHidden] = useState(false);
+  const headerRef = useRef(null);
+  const logoutLock = useRef(false);
 
   const profileMenuRef = useRef(null);
   const notificationMenuRef = useRef(null);
@@ -1064,6 +1067,111 @@ export default function DashboardHeader({
   }, []);
 
   /* =====================================================
+     SCROLL UP = HIDE / SCROLL DOWN = SHOW
+     Supports both window scrolling and dashboard scroll containers.
+  ===================================================== */
+
+  useEffect(() => {
+    const root = document.scrollingElement || document.documentElement;
+    const positions = new WeakMap();
+    const threshold = 6;
+
+    const getScrollTop = (element) => {
+      const max = Math.max(0, element.scrollHeight - element.clientHeight);
+      return Math.max(0, Math.min(element.scrollTop, max));
+    };
+
+    positions.set(root, getScrollTop(root));
+
+    const explicitScroll = document.querySelector("[data-dashboard-scroll]");
+    const main = document.querySelector(".q-dashboard main, main, [role='main']");
+
+    if (explicitScroll) {
+      positions.set(explicitScroll, getScrollTop(explicitScroll));
+    }
+
+    if (main) {
+      positions.set(main, getScrollTop(main));
+
+      // The dashboard layout may place the scrollbar on a parent of <main>.
+      let parent = main.parentElement;
+      while (parent && parent !== root) {
+        positions.set(parent, getScrollTop(parent));
+        parent = parent.parentElement;
+      }
+    }
+
+    const handleScroll = (event) => {
+      const target = event.target;
+      const isPageScroll =
+        target === window ||
+        target === document ||
+        target === root ||
+        target === document.body;
+
+      const scroller = isPageScroll ? root : target;
+
+      if (!(scroller instanceof HTMLElement)) return;
+
+      // Dropdowns, sidebar scrolling, text editors and dialogs
+      // should never change the visibility of the dashboard header.
+      if (!isPageScroll) {
+        if (
+          headerRef.current?.contains(scroller) ||
+          scroller.closest("aside, nav, textarea, [role='dialog'], [contenteditable='true'], [data-ignore-header-scroll]")
+        ) {
+          return;
+        }
+
+        if (explicitScroll && scroller !== explicitScroll) return;
+
+        if (
+          !explicitScroll &&
+          main &&
+          !scroller.contains(main) &&
+          !main.contains(scroller)
+        ) {
+          return;
+        }
+      }
+
+      const current = getScrollTop(scroller);
+      const previous = positions.get(scroller);
+
+      if (previous === undefined) {
+        positions.set(scroller, current);
+        return;
+      }
+
+      const delta = current - previous;
+      if (Math.abs(delta) < threshold) return;
+
+      positions.set(scroller, current);
+if (delta > 0) {
+  // Scroll down: hide navbar
+  setNavbarHidden(true);
+  setIsProfileOpen(false);
+  setIsNotificationsOpen(false);
+} else {
+  // Scroll up: show navbar
+  setNavbarHidden(false);
+}
+    };
+
+    setNavbarHidden(false);
+
+    // Capture phase also receives scroll events from nested containers.
+    window.addEventListener("scroll", handleScroll, {
+      capture: true,
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll, true);
+    };
+  }, [pathname]);
+
+  /* =====================================================
      RESET MENUS ON NAVIGATION
   ===================================================== */
 
@@ -1098,36 +1206,60 @@ export default function DashboardHeader({
   };
 
   /* =====================================================
-     LOGOUT — PRESERVED
+     LOGOUT — CLEAR NEXTAUTH SESSION BEFORE REDIRECT
   ===================================================== */
-
   const handleLogout = async () => {
-    if (loggingOut) return;
+    if (logoutLock.current) return;
 
+    logoutLock.current = true;
     setLoggingOut(true);
     setLogoutError("");
 
     try {
+      // Always call NextAuth, rather than delegating to a redirect-only prop.
+      await signOut({
+        redirect: false,
+        callbackUrl: "/login",
+      });
+
+      // Do not navigate until the server confirms the session is gone.
+      const response = await fetch("/api/auth/session", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not verify logout.");
+      }
+
+      const activeSession = await response.json();
+
       if (
-        typeof onLogout === "function"
+        activeSession !== null &&
+        (
+          typeof activeSession !== "object" ||
+          Array.isArray(activeSession) ||
+          Object.keys(activeSession).length > 0
+        )
       ) {
-        await onLogout();
-      } else {
-        await signOut({
-          callbackUrl: "/login",
-        });
+        throw new Error("Your session is still active.");
       }
 
       setIsProfileOpen(false);
+      setIsNotificationsOpen(false);
 
-      setIsNotificationsOpen(
-        false
-      );
-    } catch {
+      // A full navigation clears stale dashboard state and replaces history.
+      window.location.replace("/login");
+    } catch (error) {
+      console.error("Dashboard logout failed:", error);
       setLogoutError(
         "Unable to log out. Please try again."
       );
-    } finally {
+      logoutLock.current = false;
       setLoggingOut(false);
     }
   };
@@ -1137,7 +1269,28 @@ export default function DashboardHeader({
   ===================================================== */
 
   return (
-    <header
+    <motion.div
+      ref={headerRef}
+      initial={false}
+      animate={{ height: navbarHidden ? 0 : "auto" }}
+      transition={{
+        duration: reducedMotion ? 0 : 0.32,
+        ease: EASE,
+      }}
+      className="sticky top-0 z-30 shrink-0"
+      style={{ pointerEvents: navbarHidden ? "none" : "auto" }}
+      onFocusCapture={() => setNavbarHidden(false)}
+    >
+    <motion.header
+      initial={false}
+      animate={{
+        y: navbarHidden ? "-100%" : "0%",
+        opacity: navbarHidden ? 0 : 1,
+      }}
+      transition={{
+        duration: reducedMotion ? 0 : 0.32,
+        ease: EASE,
+      }}
       className="
         relative
         z-30
@@ -2203,6 +2356,7 @@ export default function DashboardHeader({
   Create New CV
 </Link>
       </div>
-    </header>
+    </motion.header>
+    </motion.div>
   );
 }

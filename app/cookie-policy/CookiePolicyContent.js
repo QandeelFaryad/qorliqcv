@@ -316,7 +316,7 @@ export default function CookiePolicyContent() {
               </motion.div>
 
               <Section id="overview" title="Overview" index={1} reduceMotion={reduceMotion}>
-                <p>This Cookie Policy explains the use of cookies and similar browser technologies in connection with QORLIQ CV. It should be read together with our <Link href="/privacy-policy">Privacy Policy</Link> and <Link href="/terms-and-conditions">Terms &amp; Conditions</Link>.</p>
+                <p>This Cookie Policy explains the use of cookies and similar browser technologies in connection with QORLIQ CV. It should be read together with our <Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms &amp; Conditions</Link>.</p>
                 <p>Cookies can help deliver website features and remember information across visits. Some are required to operate a service, while others may be optional and used only if enabled on the site.</p>
               </Section>
 

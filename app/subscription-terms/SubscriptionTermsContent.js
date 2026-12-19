@@ -315,7 +315,7 @@ export default function SubscriptionTermsContent() {
               </motion.div>
 
               <Section id="introduction" title="Introduction" index={1} reduceMotion={reduceMotion}>
-                <p>These Subscription Terms describe how paid access to QORLIQ CV works, including plan duration, payment, cancellation, downloads and refunds. They apply alongside our <Link href="/terms-and-conditions">Terms &amp; Conditions</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</p>
+                <p>These Subscription Terms describe how paid access to QORLIQ CV works, including plan duration, payment, cancellation, downloads and refunds. They apply alongside our <Link href="/terms">Terms &amp; Conditions</Link> and <Link href="/privacy">Privacy Policy</Link>.</p>
                 <p>Review the pricing and plan details shown at checkout. If an offer or checkout confirmation gives specific terms that differ from a general description on this page, those purchase-specific terms should be examined together with applicable law.</p>
               </Section>
 
@@ -363,7 +363,7 @@ export default function SubscriptionTermsContent() {
               <Section id="after-cancellation" title="What happens after cancellation" index={8} reduceMotion={reduceMotion}>
                 <p><strong>Cancellation is not a refund.</strong> Cancelling stops or changes access and future billing as specified in the cancellation confirmation, but it does not automatically repay fees already charged.</p>
                 <p>Depending on how your subscription was set up, cancellation may remove paid access when processed rather than leaving access active until the original expiry date. Check the actual effective date shown in your account.</p>
-                <p>We recommend downloading any documents you need while your paid access remains valid and within your download allowance. Your account and personal information remain subject to our <Link href="/privacy-policy">Privacy Policy</Link>.</p>
+                <p>We recommend downloading any documents you need while your paid access remains valid and within your download allowance. Your account and personal information remain subject to our <Link href="/privacy">Privacy Policy</Link>.</p>
                 <ReviewNote>Verify that the dashboard confirmation matches the exact Stripe cancellation operation and the application’s immediate access-reset behaviour.</ReviewNote>
               </Section>
 
@@ -396,7 +396,7 @@ export default function SubscriptionTermsContent() {
               </Section>
 
               <Section id="accounts" title="Account and CV information" index={14} reduceMotion={reduceMotion}>
-                <p>You are responsible for maintaining accurate account information and keeping your login credentials secure. CV details and account data are handled in accordance with our <Link href="/privacy-policy">Privacy Policy</Link>.</p>
+                <p>You are responsible for maintaining accurate account information and keeping your login credentials secure. CV details and account data are handled in accordance with our <Link href="/privacy">Privacy Policy</Link>.</p>
                 <p>Subscription cancellation does not necessarily delete your account or CV content. Account deletion and personal-data requests, where available, are separate processes described in the Privacy Policy and support information.</p>
               </Section>
 
@@ -407,7 +407,7 @@ export default function SubscriptionTermsContent() {
                   <p className="mt-1 text-[13px]">Operating entity, registered address and official privacy / subscription support contact: <strong>confirm before publication.</strong></p>
                   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
                     <Link href="/pricing" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-accent">View plans <ArrowUpRight size={15} aria-hidden="true" /></Link>
-                    <Link href="/terms-and-conditions" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-accent">General terms <ArrowUpRight size={15} aria-hidden="true" /></Link>
+                    <Link href="/terms" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-accent">General terms <ArrowUpRight size={15} aria-hidden="true" /></Link>
                   </div>
                 </div>
               </Section>

@@ -334,7 +334,7 @@ export default function TermsConditionsContent() {
 
               <Section id="cv-content" title="Your CV content" index={4} reduceMotion={reduceMotion}>
                 <p>You are responsible for checking the accuracy, suitability and legality of the information you submit. You retain your rights in original CV content that you create or upload, subject to any third-party rights.</p>
-                <p>You grant us permission to process, store, display and transform your content as needed to provide the features you request, including previews, file downloads and AI tools you choose to use, as described in our <Link href="/privacy-policy">Privacy Policy</Link>.</p>
+                <p>You grant us permission to process, store, display and transform your content as needed to provide the features you request, including previews, file downloads and AI tools you choose to use, as described in our <Link href="/privacy">Privacy Policy</Link>.</p>
                 <p>Do not submit personal information about other individuals unless you have a lawful basis to do so.</p>
               </Section>
 
@@ -375,7 +375,7 @@ export default function TermsConditionsContent() {
 
               <Section id="ai" title="AI-assisted features" index={10} reduceMotion={reduceMotion}>
                 <p>Optional AI tools may suggest CV summaries, descriptions or other text. AI output can be incomplete, inaccurate or unsuitable for a particular role. You must review and edit it before using it.</p>
-                <p>AI assistance does not replace professional, legal or recruitment advice. Inputs used for AI generation may be processed by a third-party provider as explained in our <Link href="/privacy-policy">Privacy Policy</Link>.</p>
+                <p>AI assistance does not replace professional, legal or recruitment advice. Inputs used for AI generation may be processed by a third-party provider as explained in our <Link href="/privacy">Privacy Policy</Link>.</p>
               </Section>
 
               <Section id="acceptable-use" title="Acceptable use" index={11} reduceMotion={reduceMotion}>
@@ -405,7 +405,7 @@ export default function TermsConditionsContent() {
               </Section>
 
               <Section id="privacy" title="Privacy and data protection" index={15} reduceMotion={reduceMotion}>
-                <p>Our <Link href="/privacy-policy">Privacy Policy</Link> explains how account information, CV content, billing references and other personal data may be processed in connection with QORLIQ CV.</p>
+                <p>Our <Link href="/privacy">Privacy Policy</Link> explains how account information, CV content, billing references and other personal data may be processed in connection with QORLIQ CV.</p>
               </Section>
 
               <Section id="changes" title="Changes to these terms" index={16} reduceMotion={reduceMotion}>

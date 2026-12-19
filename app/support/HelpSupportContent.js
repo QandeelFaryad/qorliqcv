@@ -138,8 +138,8 @@ export default function HelpSupportContent() {
 
         <motion.nav {...reveal} aria-label="Related information" className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 text-[12px] text-text-secondary">
           <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary"><FileText size={15} aria-hidden="true" /> Useful links</span>
-          <Link href="/privacy-policy" className="hover:text-[#078C88] hover:underline focus-visible:outline-2 focus-visible:outline-accent dark:hover:text-accent">Privacy Policy</Link>
-          <Link href="/terms-and-conditions" className="hover:text-[#078C88] hover:underline focus-visible:outline-2 focus-visible:outline-accent dark:hover:text-accent">Terms & Conditions</Link>
+          <Link href="/privacy" className="hover:text-[#078C88] hover:underline focus-visible:outline-2 focus-visible:outline-accent dark:hover:text-accent">Privacy Policy</Link>
+          <Link href="/terms" className="hover:text-[#078C88] hover:underline focus-visible:outline-2 focus-visible:outline-accent dark:hover:text-accent">Terms & Conditions</Link>
           <Link href="/subscription-terms" className="hover:text-[#078C88] hover:underline focus-visible:outline-2 focus-visible:outline-accent dark:hover:text-accent">Subscription Terms</Link>
           <Link href="/cookie-policy" className="hover:text-[#078C88] hover:underline focus-visible:outline-2 focus-visible:outline-accent dark:hover:text-accent">Cookie Policy</Link>
         </motion.nav>

@@ -18,25 +18,102 @@ export async function POST(req) {
       );
     }
 
-    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    const name =
+      typeof body?.name === "string" ? body.name.trim() : "";
+
     const email =
       typeof body?.email === "string"
         ? body.email.trim().toLowerCase()
         : "";
+
     const password =
       typeof body?.password === "string" ? body.password : "";
+
     const confirmPassword =
       typeof body?.confirmPassword === "string"
         ? body.confirmPassword
         : "";
 
+    // Required fields validation
     if (!name || !email || !password || !confirmPassword) {
       return NextResponse.json(
-        { success: false, error: "All fields are required." },
+        {
+          success: false,
+          error: "All fields are required.",
+        },
         { status: 400 }
       );
     }
 
+    // Email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(email) || email.length > 254) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Please enter a valid email address.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Minimum password length
+    if (password.length < 8) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password must be at least 8 characters long.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Prevent bcrypt password truncation
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password is too long.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Uppercase letter validation
+    if (!/[A-Z]/.test(password)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password must contain at least one uppercase letter.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Lowercase letter validation
+    if (!/[a-z]/.test(password)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password must contain at least one lowercase letter.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Number validation
+    if (!/[0-9]/.test(password)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password must contain at least one number.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Confirm password validation
     if (password !== confirmPassword) {
       return NextResponse.json(
         {
@@ -47,18 +124,9 @@ export async function POST(req) {
       );
     }
 
-    if (password.length < 6) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Password must be at least 6 characters.",
-        },
-        { status: 400 }
-      );
-    }
-
     await connectDB();
 
+    // Check existing account
     const existingUser = await User.findOne({ email });
 
     if (existingUser) {
@@ -71,6 +139,7 @@ export async function POST(req) {
       );
     }
 
+    // Secure password hashing
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
@@ -83,7 +152,6 @@ export async function POST(req) {
       stripeCustomerId: "",
       stripeSubscriptionId: "",
 
-      // Set on the server for every new account.
       downloadLimit: 0,
       downloadUsed: 0,
     });

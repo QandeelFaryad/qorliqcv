@@ -296,6 +296,21 @@ const CVSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // ==========================================
+// CV DOWNLOAD REMINDER
+// ==========================================
+
+reminderAt: {
+  type: Date,
+  default: () => new Date(
+    Date.now() + 15 * 60 * 1000
+  ),
+},
+
+reminderSentAt: {
+  type: Date,
+  default: null,
+},
 
     expiresAt: {
       type: Date,
@@ -330,6 +345,11 @@ const CVSchema = new mongoose.Schema(
 CVSchema.index({ user: 1, createdAt: -1 });
 CVSchema.index({ user: 1, status: 1 });
 CVSchema.index({ template: 1, createdAt: -1 });
+CVSchema.index({
+  isdownload: 1,
+  reminderSentAt: 1,
+  reminderAt: 1,
+});
 
 // Sirf undownloaded CVs expiry ke baad delete hongi.
 CVSchema.index(

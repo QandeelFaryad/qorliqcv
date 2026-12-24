@@ -730,6 +730,94 @@ export default function LoginContent() {
     password: "",
     confirmPassword: "",
   });
+  // ==========================================
+// OTP STATES
+// ==========================================
+const [blockedUntil, setBlockedUntil] = useState(0);
+
+const [otpStep, setOtpStep] = useState(false);
+
+const [otp, setOtp] = useState("");
+
+const [challengeId, setChallengeId] = useState("");
+
+const [resendUntil, setResendUntil] = useState(0);
+
+const [expiresAt, setExpiresAt] = useState(0);
+
+const [currentTime, setCurrentTime] = useState(
+  Date.now()
+);
+
+// ==========================================
+// OTP AND REGISTRATION COUNTDOWN
+// ==========================================
+
+useEffect(() => {
+  if (!otpStep && !blockedUntil) return;
+
+  setCurrentTime(Date.now());
+
+  const timer = setInterval(() => {
+    const now = Date.now();
+
+    setCurrentTime(now);
+
+    if (
+      blockedUntil &&
+      now >= blockedUntil
+    ) {
+      setBlockedUntil(0);
+    }
+  }, 1000);
+
+  return () => clearInterval(timer);
+}, [otpStep, blockedUntil]);
+
+// ==========================================
+// REGISTRATION LIMIT TIMER
+// ==========================================
+
+const registrationTimer = Math.max(
+  0,
+  Math.ceil(
+    (blockedUntil - currentTime) / 1000
+  )
+);
+
+const registrationMinutes = String(
+  Math.floor(registrationTimer / 60)
+).padStart(2, "0");
+
+const registrationSeconds = String(
+  registrationTimer % 60
+).padStart(2, "0");
+
+const resendTimer = Math.max(
+  0,
+  Math.ceil((resendUntil - currentTime) / 1000)
+);
+
+const otpTimer = Math.max(
+  0,
+  Math.ceil((expiresAt - currentTime) / 1000)
+);
+
+const otpMinutes = String(
+  Math.floor(otpTimer / 60)
+).padStart(2, "0");
+
+const otpSeconds = String(
+  otpTimer % 60
+).padStart(2, "0");
+
+const resetOTP = () => {
+  setOtpStep(false);
+  setOtp("");
+  setChallengeId("");
+  setResendUntil(0);
+  setExpiresAt(0);
+};
 
   /* =====================================================
      NOTIFICATION
@@ -1077,112 +1165,248 @@ export default function LoginContent() {
   /* =====================================================
      REGISTER
   ===================================================== */
+// ==========================================
+// SEND AND RESEND OTP
+// ==========================================
 
-  const handleRegister =
-    async (event) => {
-      event.preventDefault();
+const handleRegister = async (event) => {
+  event?.preventDefault();
 
-      if (
-        submissionLockRef.current ||
-        status !== "unauthenticated"
-      ) {
-        return;
+  if (
+    submissionLockRef.current ||
+    status !== "unauthenticated"
+  ) {
+    return;
+  }
+
+  if (otpStep && Date.now() < resendUntil) {
+    return;
+  }
+  if (
+  !otpStep &&
+  Date.now() < blockedUntil
+) {
+  notify(
+    `Registration limit reached. Please try again in ${registrationMinutes}:${registrationSeconds}.`
+  );
+
+  return;
+}
+
+  if (
+    !form.name.trim() ||
+    !form.email.trim() ||
+    !form.password ||
+    !form.confirmPassword
+  ) {
+    notify("Please complete all required fields.");
+    return;
+  }
+
+  if (form.password !== form.confirmPassword) {
+    notify("Password and confirmation do not match.");
+    return;
+  }
+
+  submissionLockRef.current = true;
+
+  setBusyAction(otpStep ? "resend" : "register");
+
+  dismissNotice();
+
+  try {
+    const response = await fetch(
+      "/api/auth/register",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+        },
+
+        body: JSON.stringify({
+       action: "send-otp",
+
+challengeId: otpStep
+  ? challengeId
+  : undefined,
+
+          name: form.name.trim(),
+
+          email: form.email.trim(),
+
+          password: form.password,
+
+          confirmPassword: form.confirmPassword,
+        }),
       }
+    );
 
-      submissionLockRef.current = true;
+    const data = await response.json();
 
-      setBusyAction("register");
+    if (
+      !response.ok ||
+      !data.success ||
+      !data.challengeId
+    ) {
+      if (data.code === "REGISTRATION_LIMIT") {
+  const now = Date.now();
 
-      dismissNotice();
+  setCurrentTime(now);
 
-      try {
-        if (
-          !form.name.trim() ||
-          !form.email.trim() ||
-          !form.password ||
-          !form.confirmPassword
-        ) {
-          notify(
-            "Please complete all required fields."
-          );
+  setBlockedUntil(
+    now + data.retryAfter * 1000
+  );
 
-          return;
-        }
+  if (otpStep) {
+    resetOTP();
+  }
+} else if (data.retryAfter) {
+  setResendUntil(
+    Date.now() + data.retryAfter * 1000
+  );
+}
 
-        if (
-          form.password !==
-          form.confirmPassword
-        ) {
-          notify(
-            "Password and confirmation do not match."
-          );
+      notify(
+        data.error ||
+          "Unable to send verification code."
+      );
 
-          return;
-        }
+      return;
+    }
 
-        const response = await fetch(
-          "/api/auth/register",
-          {
-            method: "POST",
+    const now = Date.now();
 
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
+    setCurrentTime(now);
 
-            body: JSON.stringify({
-              name: form.name.trim(),
-              email: form.email.trim(),
-              password: form.password,
-              confirmPassword:
-                form.confirmPassword,
-            }),
-          }
-        );
+    setOtpStep(true);
 
-        const data =
-          await response.json();
+    setChallengeId(data.challengeId);
 
-        if (
-          !response.ok ||
-          !data.success
-        ) {
-          notify(
-            data.error ||
-              "Unable to create your account."
-          );
+    setOtp("");
 
-          return;
-        }
+    setResendUntil(
+      now + (data.retryAfter || 60) * 1000
+    );
 
-        setMode("login");
+    setExpiresAt(
+      now + (data.expiresIn || 300) * 1000
+    );
 
-        setForm((previous) => ({
-          ...previous,
-          password: "",
-          confirmPassword: "",
-        }));
+    notify(
+      otpStep
+        ? "A new verification code has been sent."
+        : "Verification code sent to your email.",
+      "success"
+    );
+  } catch {
+    notify(
+      "Unable to send verification code. Please check your connection."
+    );
+  } finally {
+    submissionLockRef.current = false;
 
-        notify(
-          "Account created successfully. Sign in to continue.",
-          "success"
-        );
-      } catch (error) {
-        console.error(
-          "Registration error:",
-          error
-        );
+    setBusyAction("");
+  }
+};
 
-        notify(
-          "Unable to create your account. Please check your connection."
-        );
-      } finally {
-        submissionLockRef.current =
-          false;
+// ==========================================
+// VERIFY OTP AND CREATE ACCOUNT
+// ==========================================
 
-        setBusyAction("");
+const handleVerifyOTP = async (event) => {
+  event.preventDefault();
+
+  if (
+    submissionLockRef.current ||
+    status !== "unauthenticated"
+  ) {
+    return;
+  }
+
+  if (!/^\d{6}$/.test(otp)) {
+    notify("Please enter the six-digit verification code.");
+    return;
+  }
+
+  if (Date.now() >= expiresAt) {
+    notify("Code expired. Please request a new code.");
+    return;
+  }
+
+  submissionLockRef.current = true;
+
+  setBusyAction("verify");
+
+  dismissNotice();
+
+  try {
+    const response = await fetch(
+      "/api/auth/register",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+        },
+
+        body: JSON.stringify({
+          action: "verify-otp",
+
+          name: form.name.trim(),
+
+          email: form.email.trim(),
+
+          password: form.password,
+
+          confirmPassword: form.confirmPassword,
+
+          otp,
+
+          challengeId,
+        }),
       }
-    };
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      notify(
+        data.error ||
+          "Unable to verify your email."
+      );
+
+      setOtp("");
+
+      return;
+    }
+
+    // Account successfully created.
+
+    resetOTP();
+
+    setMode("login");
+
+    setForm((previous) => ({
+      ...previous,
+      password: "",
+      confirmPassword: "",
+    }));
+
+    notify(
+      "Email verified and account created successfully. Sign in to continue.",
+      "success"
+    );
+  } catch {
+    notify(
+      "Unable to verify your email. Please check your connection."
+    );
+  } finally {
+    submissionLockRef.current = false;
+
+    setBusyAction("");
+  }
+};
 
   /* =====================================================
      BUSY STATE
@@ -1635,7 +1859,8 @@ export default function LoginContent() {
                     }
                     disabled={busy}
                     onClick={() => {
-                      setMode(tab.value);
+                 resetOTP();
+setMode(tab.value);
 
                       dismissNotice();
 
@@ -1749,11 +1974,270 @@ export default function LoginContent() {
                   "
                 />
               </div>
+              {otpStep && mode === "register" ? (
+  <form
+    onSubmit={handleVerifyOTP}
+    className="qorliq-entrance qorliq-entrance-form space-y-5"
+  >
+    {/* OTP ICON */}
 
-              {/* =======================================
-                  FORM
-              ======================================= */}
+    <div className="flex justify-center">
+      <div
+        className="
+          flex h-16 w-16
+          items-center justify-center
+          rounded-2xl
+          bg-accent/10
+          text-accent
+        "
+      >
+        <ShieldCheck size={32} />
+      </div>
+    </div>
 
+    {/* HEADING */}
+
+    <div className="text-center">
+      <h2
+        className="
+          text-[24px]
+          font-bold
+          tracking-tight
+          text-text-primary
+        "
+      >
+        Verify your email
+      </h2>
+
+      <p
+        className="
+          mt-2
+          text-[13px]
+          leading-6
+          text-text-secondary
+        "
+      >
+        We've sent a six-digit verification code to
+      </p>
+
+      <p
+        className="
+          mt-1
+          break-all
+          text-[14px]
+          font-semibold
+          text-text-primary
+        "
+      >
+        {form.email}
+      </p>
+    </div>
+
+    {/* OTP INPUT */}
+
+    <div>
+      <label
+        htmlFor="registration-otp"
+        className="
+          mb-2
+          block
+          text-[12px]
+          font-semibold
+          text-text-primary
+        "
+      >
+        Verification code
+      </label>
+
+      <input
+        id="registration-otp"
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        required
+        autoFocus
+        value={otp}
+        disabled={busy || otpTimer === 0}
+        onChange={(event) => {
+          const value = event.target.value
+            .replace(/\D/g, "")
+            .slice(0, 6);
+
+          setOtp(value);
+        }}
+        placeholder="000000"
+        className="
+          h-16
+          w-full
+          rounded-xl
+          border
+          border-border
+          bg-background
+          px-3
+          text-center
+          text-[26px]
+          font-bold
+          tracking-[0.35em]
+          text-text-primary
+          outline-none
+          transition-all
+          placeholder:text-text-muted
+          placeholder:opacity-40
+          focus:border-accent
+          focus:ring-2
+          focus:ring-accent/15
+          disabled:opacity-60
+        "
+      />
+    </div>
+
+    {/* COUNTDOWN */}
+
+    <div className="text-center">
+      {otpTimer > 0 ? (
+        <p className="text-[13px] text-text-secondary">
+          Code expires in{" "}
+
+          <span
+            className="
+              font-semibold
+              tabular-nums
+              text-text-primary
+            "
+          >
+            {otpMinutes}:{otpSeconds}
+          </span>
+        </p>
+      ) : (
+        <p className="text-[13px] font-medium text-red-500">
+          Code expired. Please request a new code.
+        </p>
+      )}
+    </div>
+
+    {/* VERIFY BUTTON */}
+
+    <button
+      type="submit"
+      disabled={
+        busy ||
+        otp.length !== 6 ||
+        otpTimer === 0
+      }
+      className="
+        flex
+        h-12
+        w-full
+        cursor-pointer
+        items-center
+        justify-center
+        gap-2
+        rounded-xl
+        bg-[#07183F]
+        text-[14px]
+        font-semibold
+        text-white
+        transition-all
+        hover:opacity-90
+        disabled:cursor-not-allowed
+        disabled:opacity-50
+        dark:bg-accent
+        dark:text-[#07183F]
+      "
+    >
+      {busyAction === "verify" ? (
+        <>
+          <LoaderCircle
+            size={18}
+            className="animate-spin"
+          />
+
+          Verifying...
+        </>
+      ) : (
+        <>
+          Verify & Create Account
+
+          <ArrowRight size={17} />
+        </>
+      )}
+    </button>
+
+    {/* RESEND OTP */}
+
+    <div className="text-center">
+      <p className="text-[13px] text-text-secondary">
+        Didn't receive a code?
+      </p>
+
+      <button
+        type="button"
+        disabled={busy || resendTimer > 0}
+        onClick={handleRegister}
+        className="
+          mt-2
+          inline-flex
+          cursor-pointer
+          items-center
+          justify-center
+          gap-2
+          text-[13px]
+          font-semibold
+          text-text-primary
+          transition-colors
+          hover:text-accent
+          disabled:cursor-not-allowed
+          disabled:opacity-60
+        "
+      >
+        {busyAction === "resend" ? (
+          <>
+            <LoaderCircle
+              size={15}
+              className="animate-spin"
+            />
+
+            Sending...
+          </>
+        ) : resendTimer > 0 ? (
+          `Resend code in ${resendTimer}s`
+        ) : (
+          "Resend code"
+        )}
+      </button>
+    </div>
+
+    {/* CHANGE EMAIL */}
+
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        resetOTP();
+        dismissNotice();
+      }}
+      className="
+        flex
+        w-full
+        cursor-pointer
+        items-center
+        justify-center
+        gap-2
+        text-[13px]
+        font-medium
+        text-text-secondary
+        transition-colors
+        hover:text-text-primary
+        disabled:opacity-60
+      "
+    >
+      <ArrowLeft size={15} />
+
+      Change email address
+    </button>
+  </form>
+) : (
               <form
                 onSubmit={
                   mode === "login"
@@ -2031,9 +2515,15 @@ export default function LoginContent() {
                     SUBMIT BUTTON
                 ===================================== */}
 
-                <button
-                  type="submit"
-                  disabled={busy}
+               <button
+  type="submit"
+  disabled={
+    busy ||
+    (
+      mode === "register" &&
+      registrationTimer > 0
+    )
+  }
                   className="
                     qorliq-action-button
                     group mt-1
@@ -2071,16 +2561,18 @@ export default function LoginContent() {
                     />
                   ) : null}
 
-                  <span>
-                    {redirecting
-                      ? "Redirecting..."
-                      : busyAction === "login" ||
-                          busyAction === "register"
-                        ? "Please wait..."
-                        : mode === "login"
-                          ? "Sign in"
-                          : "Create account"}
-                  </span>
+             <span>
+  {redirecting
+    ? "Redirecting..."
+    : busyAction === "login" ||
+        busyAction === "register"
+      ? "Please wait..."
+      : mode === "login"
+        ? "Sign in"
+        : registrationTimer > 0
+          ? `Try again in ${registrationMinutes}:${registrationSeconds}`
+          : "Create account"}
+</span>
 
                   {!busy && (
                     <ArrowRight
@@ -2092,11 +2584,12 @@ export default function LoginContent() {
                     />
                   )}
                 </button>
-              </form>
+            </form>
+)}
 
-              {/* =======================================
-                  TERMS
-              ======================================= */}
+{/* =======================================
+    TERMS
+======================================= */}
 
               <p
                 className="

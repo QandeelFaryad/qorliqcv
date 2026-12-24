@@ -125,3 +125,34 @@
   .qorliq-builder .builder-form-card { animation: none; }
   .qorliq-builder * { scroll-behavior: auto; }
 }
+/* ==========================================
+   CV BUILDER HEIGHT AND BACKGROUND
+========================================== */
+
+.qorliq-builder {
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  background-color: var(--background);
+}
+
+.qorliq-builder .builder-editor {
+  min-height: 0;
+  background-color: var(--background);
+}
+
+.qorliq-builder .builder-editor-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.qorliq-builder .builder-actions {
+  flex-shrink: 0;
+  background-color: var(--background);
+}
+
+.qorliq-builder .builder-preview {
+  min-height: 0;
+  background-color: var(--background-soft);
+}

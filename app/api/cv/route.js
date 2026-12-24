@@ -213,12 +213,29 @@ if (
 
 const cv = await CV.create({
   ...payload,
+
   user: session.user.id,
+
   isdownload: false,
-  expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+
+  expiresAt: new Date(
+    Date.now() + 24 * 60 * 60 * 1000
+  ),
+
+  // Reminder after 15 minutes
+
+  reminderAt: new Date(
+    Date.now() + 15 * 60 * 1000
+  ),
+
+  reminderSentAt: null,
+
   downloadCount: 0,
+
   editCount: 0,
+
   lastDownloadedAt: null,
+
   lastEditedAt: null,
 });
 

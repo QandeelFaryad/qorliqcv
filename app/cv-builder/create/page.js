@@ -748,6 +748,42 @@ function CreateCVContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fileInputRef = useRef(null);
+  const builderRef = useRef(null);
+
+useEffect(() => {
+  const builder = builderRef.current;
+
+  if (!builder) return;
+
+  const updateHeight = () => {
+    const top = builder.getBoundingClientRect().top;
+
+    const height = Math.max(
+      0,
+      window.innerHeight - top
+    );
+
+    builder.style.height = `${height}px`;
+  };
+
+  updateHeight();
+
+  window.addEventListener("resize", updateHeight);
+
+  window.visualViewport?.addEventListener(
+    "resize",
+    updateHeight
+  );
+
+  return () => {
+    window.removeEventListener("resize", updateHeight);
+
+    window.visualViewport?.removeEventListener(
+      "resize",
+      updateHeight
+    );
+  };
+}, []);
 
   const [form, setForm] = useState(emptyForm);
   const [currentStep, setCurrentStep] = useState(0);
@@ -1317,7 +1353,18 @@ function CreateCVContent() {
   };
 
   return (
-    <main className="qorliq-builder flex h-[calc(100dvh-76px)] min-h-[360px] flex-col overflow-hidden bg-background text-text-primary lg:h-[calc(100dvh-84px)]">
+    <main
+  ref={builderRef}
+  className="
+    qorliq-builder
+    flex
+    min-h-0
+    flex-col
+    overflow-hidden
+    bg-background
+    text-text-primary
+  "
+>
 
 
       <div className="sticky top-0 z-40 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-lg lg:hidden">

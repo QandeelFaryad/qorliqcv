@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import {
   hashPasswordResetToken,
   isPasswordResetRateLimited,
+  sendPasswordChangedEmail,
 } from "@/lib/passwordReset";
 import { getPasswordValidationError } from "@/lib/passwordResetValidation";
 import User from "@/models/User";
@@ -85,7 +86,7 @@ export async function POST(request) {
         },
       },
       { new: true, runValidators: true }
-    ).select("_id");
+).select("_id name email");
 
     if (!user) {
       return NextResponse.json(
@@ -96,11 +97,19 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+// ==========================================
+// SEND PASSWORD CHANGED CONFIRMATION EMAIL
+// ==========================================
 
-    return NextResponse.json({
-      success: true,
-      message: "Your password has been updated. You can now sign in.",
-    });
+await sendPasswordChangedEmail({
+  name: user.name,
+  email: user.email,
+});
+
+return NextResponse.json({
+  success: true,
+  message: "Your password has been updated. You can now sign in.",
+});
   } catch (error) {
     console.error(
       "Password reset failed:",

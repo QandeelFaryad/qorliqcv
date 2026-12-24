@@ -547,7 +547,7 @@ export default function HeroSection() {
         className="
           mx-auto
           grid
-          min-h-[650px]
+        min-h-0 sm:min-h-[650px]
           w-full
           max-w-[1440px]
           grid-cols-1
@@ -555,7 +555,7 @@ export default function HeroSection() {
           gap-12
           px-5
           pb-16
-          pt-14
+   pt-0 sm:pt-10
           sm:px-8
           lg:min-h-[690px]
           lg:grid-cols-[1fr_0.9fr]

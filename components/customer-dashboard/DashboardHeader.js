@@ -1066,110 +1066,198 @@ export default function DashboardHeader({
     };
   }, []);
 
-  /* =====================================================
-     SCROLL UP = HIDE / SCROLL DOWN = SHOW
-     Supports both window scrolling and dashboard scroll containers.
-  ===================================================== */
+/* =====================================================
+   MOBILE ONLY NAVBAR HIDE / SHOW
+   Scroll Down = Hide
+   Scroll Up = Show
+   Desktop & Tablet = Always Visible
+===================================================== */
 
-  useEffect(() => {
-    const root = document.scrollingElement || document.documentElement;
-    const positions = new WeakMap();
-    const threshold = 6;
+useEffect(() => {
+  const mobileQuery = window.matchMedia(
+    "(max-width: 767px)"
+  );
 
-    const getScrollTop = (element) => {
-      const max = Math.max(0, element.scrollHeight - element.clientHeight);
-      return Math.max(0, Math.min(element.scrollTop, max));
-    };
+  const root =
+    document.scrollingElement ||
+    document.documentElement;
 
+  const positions = new WeakMap();
+
+  const threshold = 8;
+
+  const getScrollTop = (element) => {
+    const max = Math.max(
+      0,
+      element.scrollHeight - element.clientHeight
+    );
+
+    return Math.max(
+      0,
+      Math.min(element.scrollTop, max)
+    );
+  };
+
+  const explicitScroll = document.querySelector(
+    "[data-dashboard-scroll]"
+  );
+
+  const main = document.querySelector("main");
+
+  const resetPositions = () => {
     positions.set(root, getScrollTop(root));
 
-    const explicitScroll = document.querySelector("[data-dashboard-scroll]");
-    const main = document.querySelector(".q-dashboard main, main, [role='main']");
-
     if (explicitScroll) {
-      positions.set(explicitScroll, getScrollTop(explicitScroll));
+      positions.set(
+        explicitScroll,
+        getScrollTop(explicitScroll)
+      );
     }
 
     if (main) {
       positions.set(main, getScrollTop(main));
 
-      // The dashboard layout may place the scrollbar on a parent of <main>.
       let parent = main.parentElement;
-      while (parent && parent !== root) {
-        positions.set(parent, getScrollTop(parent));
+
+      while (parent) {
+        positions.set(
+          parent,
+          getScrollTop(parent)
+        );
+
         parent = parent.parentElement;
       }
     }
+  };
 
-    const handleScroll = (event) => {
-      const target = event.target;
-      const isPageScroll =
-        target === window ||
-        target === document ||
-        target === root ||
-        target === document.body;
+  const handleScroll = (event) => {
+    // Mobile devices only
+    if (!mobileQuery.matches) return;
 
-      const scroller = isPageScroll ? root : target;
+    const target = event.target;
 
-      if (!(scroller instanceof HTMLElement)) return;
+    const isPageScroll =
+      target === document ||
+      target === window ||
+      target === document.documentElement ||
+      target === document.body;
 
-      // Dropdowns, sidebar scrolling, text editors and dialogs
-      // should never change the visibility of the dashboard header.
-      if (!isPageScroll) {
-        if (
-          headerRef.current?.contains(scroller) ||
-          scroller.closest("aside, nav, textarea, [role='dialog'], [contenteditable='true'], [data-ignore-header-scroll]")
-        ) {
-          return;
-        }
+    const scroller = isPageScroll
+      ? root
+      : target;
 
-        if (explicitScroll && scroller !== explicitScroll) return;
+    if (!(scroller instanceof HTMLElement)) {
+      return;
+    }
 
-        if (
-          !explicitScroll &&
-          main &&
-          !scroller.contains(main) &&
-          !main.contains(scroller)
-        ) {
-          return;
-        }
-      }
-
-      const current = getScrollTop(scroller);
-      const previous = positions.get(scroller);
-
-      if (previous === undefined) {
-        positions.set(scroller, current);
+    // Ignore dropdowns and sidebar scrolling
+    if (!isPageScroll) {
+      if (
+        headerRef.current?.contains(scroller) ||
+        scroller.closest(
+          "aside, nav, textarea, [role='dialog'], [contenteditable='true'], [data-ignore-header-scroll]"
+        )
+      ) {
         return;
       }
 
-      const delta = current - previous;
-      if (Math.abs(delta) < threshold) return;
+      if (
+        explicitScroll &&
+        scroller !== explicitScroll
+      ) {
+        return;
+      }
 
+      if (
+        !explicitScroll &&
+        main &&
+        !scroller.contains(main) &&
+        !main.contains(scroller)
+      ) {
+        return;
+      }
+    }
+
+    const current = getScrollTop(scroller);
+    const previous = positions.get(scroller);
+
+    // Always show navbar at the top
+    if (current <= 10) {
+      setNavbarHidden(false);
       positions.set(scroller, current);
-if (delta > 0) {
-  // Scroll down: hide navbar
-  setNavbarHidden(true);
-  setIsProfileOpen(false);
-  setIsNotificationsOpen(false);
-} else {
-  // Scroll up: show navbar
-  setNavbarHidden(false);
-}
-    };
+      return;
+    }
 
+    if (previous === undefined) {
+      positions.set(scroller, current);
+      return;
+    }
+
+    const delta = current - previous;
+
+    if (Math.abs(delta) < threshold) {
+      return;
+    }
+
+    positions.set(scroller, current);
+
+    if (delta > 0) {
+      // Scroll down — Hide navbar
+      setNavbarHidden(true);
+      setIsProfileOpen(false);
+      setIsNotificationsOpen(false);
+    } else {
+      // Scroll up — Show navbar
+      setNavbarHidden(false);
+    }
+  };
+
+  const handleScreenChange = () => {
+    // Remove previous scroll listener
+    window.removeEventListener(
+      "scroll",
+      handleScroll,
+      true
+    );
+
+    // Always restore navbar visibility
     setNavbarHidden(false);
 
-    // Capture phase also receives scroll events from nested containers.
-    window.addEventListener("scroll", handleScroll, {
-      capture: true,
-      passive: true,
-    });
+    // Enable scrolling functionality on mobile only
+    if (mobileQuery.matches) {
+      resetPositions();
 
-    return () => {
-      window.removeEventListener("scroll", handleScroll, true);
-    };
-  }, [pathname]);
+      window.addEventListener(
+        "scroll",
+        handleScroll,
+        {
+          capture: true,
+          passive: true,
+        }
+      );
+    }
+  };
+
+  handleScreenChange();
+
+  mobileQuery.addEventListener(
+    "change",
+    handleScreenChange
+  );
+
+  return () => {
+    window.removeEventListener(
+      "scroll",
+      handleScroll,
+      true
+    );
+
+    mobileQuery.removeEventListener(
+      "change",
+      handleScreenChange
+    );
+  };
+}, [pathname]);
 
   /* =====================================================
      RESET MENUS ON NAVIGATION

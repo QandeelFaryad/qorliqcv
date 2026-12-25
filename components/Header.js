@@ -179,6 +179,11 @@ function UserAvatarMenu({
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
 
+    const mobileInitials = userName
+  .trim()
+  .replace(/\s+/g, "")
+  .slice(0, 2)
+  .toUpperCase();
   /* ================================================
      CLOSE ON ROUTE CHANGE
   ================================================ */
@@ -263,100 +268,138 @@ function UserAvatarMenu({
           AVATAR BUTTON
       ============================================ */}
 
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-label="Open account menu"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls="qorliq-account-menu"
-        onClick={() => setOpen((prev) => !prev)}
-        className={`
-          group
-          flex h-12 items-center gap-2 sm:h-13
-          rounded-full
-          border
-          py-1 pl-1 pr-2.5 sm:pr-3
+     {/* ============================================
+    AVATAR BUTTON
+============================================ */}
 
-          transition-all duration-300
+<button
+  ref={buttonRef}
+  type="button"
+  aria-label="Open account menu"
+  aria-haspopup="menu"
+  aria-expanded={open}
+  aria-controls="qorliq-account-menu"
+  onClick={() => setOpen((prev) => !prev)}
+  className={`
+    group
+    flex items-center justify-center
 
-          hover:border-accent
-          hover:bg-background-soft
+    h-10 w-10
+    md:h-13 md:w-auto
 
-          focus-visible:outline-none
-          focus-visible:ring-2
-          focus-visible:ring-accent
+    gap-0 md:gap-2
 
-          ${
-            open
-              ? "border-accent bg-background-soft"
-              : "border-border bg-surface"
-          }
-        `}
-      >
-        {/* AVATAR */}
+    rounded-full
+    border
 
-        <span
-          className="
-            relative
-            flex h-9 w-9 shrink-0 sm:h-10 sm:w-10
-            items-center justify-center
-            overflow-hidden
-            rounded-full
-            bg-accent/15
-            text-[12px]
-            font-bold
-            text-text-primary
-            ring-1 ring-border
-          "
-        >
-          {userImage ? (
-            <Image
-              src={userImage}
-              alt=""
-              fill
-              sizes="40px"
-              unoptimized
-              className="object-cover"
-            />
-          ) : (
-            <span aria-hidden="true">
-              {initials || (
-                <UserRound size={17} />
-              )}
-            </span>
-          )}
-        </span>
+    p-0
+    md:py-1 md:pl-1 md:pr-3
 
-        {/* DESKTOP NAME */}
+    transition-all duration-300
 
-        <span
-          className="
-            hidden max-w-[130px]
-            truncate
-            text-[14px]
-            font-semibold
-            text-text-primary
-            xl:block
-          "
-        >
-          {userName.split(" ")[0]}
-        </span>
+    hover:border-accent
+    hover:bg-background-soft
 
-        {/* DROPDOWN ARROW */}
+    focus-visible:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-accent
 
-        <ChevronDown
-          size={15}
-          strokeWidth={1.8}
-          aria-hidden="true"
-          className={`
-            text-text-secondary
-            transition-transform duration-300
+    ${
+      open
+        ? "border-accent bg-background-soft"
+        : "border-border bg-surface"
+    }
+  `}
+>
+  {/* MOBILE — ONLY FIRST TWO LETTERS */}
 
-            ${open ? "rotate-180" : ""}
-          `}
-        />
-      </button>
+  <span
+    aria-hidden="true"
+    className="
+      flex md:hidden
+      h-full w-full
+      items-center justify-center
+      rounded-full
+      bg-accent/15
+      text-[13px]
+      font-bold
+      uppercase
+      tracking-wide
+      text-text-primary
+      transition-colors duration-300
+      group-hover:bg-accent/25
+    "
+  >
+    {mobileInitials || (
+      <UserRound size={17} />
+    )}
+  </span>
+
+  {/* DESKTOP — ORIGINAL AVATAR */}
+
+  <span
+    className="
+      relative
+      hidden md:flex
+      h-10 w-10 shrink-0
+      items-center justify-center
+      overflow-hidden
+      rounded-full
+      bg-accent/15
+      text-[12px]
+      font-bold
+      text-text-primary
+      ring-1 ring-border
+    "
+  >
+    {userImage ? (
+      <Image
+        src={userImage}
+        alt=""
+        fill
+        sizes="40px"
+        unoptimized
+        className="object-cover"
+      />
+    ) : (
+      <span aria-hidden="true">
+        {initials || (
+          <UserRound size={17} />
+        )}
+      </span>
+    )}
+  </span>
+
+  {/* DESKTOP NAME — ORIGINAL */}
+
+  <span
+    className="
+      hidden max-w-[130px]
+      truncate
+      text-[14px]
+      font-semibold
+      text-text-primary
+      xl:block
+    "
+  >
+    {userName.split(" ")[0]}
+  </span>
+
+  {/* DESKTOP DROPDOWN ARROW */}
+
+  <ChevronDown
+    size={15}
+    strokeWidth={1.8}
+    aria-hidden="true"
+    className={`
+      hidden md:block
+      text-text-secondary
+      transition-transform duration-300
+
+      ${open ? "rotate-180" : ""}
+    `}
+  />
+</button>
 
       {/* ============================================
           DROPDOWN

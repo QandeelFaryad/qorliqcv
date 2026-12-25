@@ -158,6 +158,7 @@ function hasMissingBillingDetails(customerDetails) {
    STRIPE HELPERS
 ========================================================= */
 
+let stripeClient, stripeClientKey;
 function getStripeClient() {
   const secretKey = cleanText(
     process.env.STRIPE_SECRET_KEY
@@ -167,7 +168,11 @@ function getStripeClient() {
     return null;
   }
 
-  return new Stripe(secretKey);
+  if (!stripeClient || stripeClientKey !== secretKey) {
+    stripeClient = new Stripe(secretKey);
+    stripeClientKey = secretKey;
+  }
+  return stripeClient;
 }
 
 async function validateSubscriptionPrice({
@@ -303,7 +308,7 @@ async function validateSubscriptionPrice({
     throw error;
   }
 
-  console.log("Validated Stripe subscription price:", {
+  if (process.env.NODE_ENV === "development") console.log("Validated Stripe subscription price:", {
     planId: selectedPlan.id,
     envKey:
       selectedPlan.stripePriceEnv ||
@@ -423,8 +428,6 @@ export async function POST(req) {
       );
     }
 
-    await connectDB();
-
     const body = await req.json();
 
     const planId = cleanText(body.planId);
@@ -475,8 +478,10 @@ export async function POST(req) {
 
    
 
-    const session =
-      await getServerSession(authOptions);
+    const [, session] = await Promise.all([
+      connectDB(),
+      isCvBuilderPlan ? getServerSession(authOptions) : null,
+    ]);
 
     if (
       isCvBuilderPlan &&
@@ -508,9 +513,8 @@ export async function POST(req) {
     let stripeCustomerId = "";
 
     if (isCvBuilderPlan) {
-      user = await User.findOne({
-        email: customerEmail,
-      });
+      user = await User.findOne({ email: customerEmail })
+        .select("_id stripeCustomerId billingDetails");
 
       if (!user) {
         return jsonError(
@@ -532,122 +536,50 @@ export async function POST(req) {
       customerDetails.mobileNumber
     );
 
-    /*
-      Create or update Stripe customer.
-    */
-    if (!stripeCustomerId) {
-      const customer =
-        await stripe.customers.create({
-          email: customerEmail,
-          name: fullName,
-          phone,
-          address:
-            buildAddress(customerDetails),
-
-          metadata: {
-            serviceId,
-            planId,
-            cvId,
-            template,
-
-            checkoutType:
-              isGuestServicePlan
-                ? "guest"
-                : "logged-in",
-          },
-        });
-
-      stripeCustomerId = customer.id;
-
-      if (isCvBuilderPlan && user) {
-        user.stripeCustomerId =
-          stripeCustomerId;
-
-        await user.save();
-      }
-    } else {
-      try {
-        await stripe.customers.update(
-          stripeCustomerId,
-          {
-            email: customerEmail,
-            name: fullName,
-            phone,
-
-            address:
-              buildAddress(
-                customerDetails
-              ),
-          }
-        );
-      } catch (customerError) {
-        /*
-          This commonly happens when a test customer ID
-          is stored while the application is using live mode,
-          or the reverse.
-
-          Create a fresh Stripe customer and update the database.
-        */
-        const isMissingCustomer =
-          customerError?.code ===
-            "resource_missing" ||
-          customerError?.raw?.code ===
-            "resource_missing";
-
-        if (!isMissingCustomer) {
-          throw customerError;
-        }
-
-        console.warn(
-          "Stored Stripe customer was not found. Creating a new customer:",
-          {
-            oldCustomerId:
-              stripeCustomerId,
-            customerEmail,
-          }
-        );
-
-        const newCustomer =
-          await stripe.customers.create({
-            email: customerEmail,
-            name: fullName,
-            phone,
-
-            address:
-              buildAddress(
-                customerDetails
-              ),
-
-            metadata: {
-              serviceId,
-              planId,
-              cvId,
-              template,
-
-              checkoutType:
-                isGuestServicePlan
-                  ? "guest"
-                  : "logged-in",
-            },
-          });
-
-        stripeCustomerId =
-          newCustomer.id;
-
-        if (isCvBuilderPlan && user) {
-          user.stripeCustomerId =
-            stripeCustomerId;
-
-          await user.save();
-        }
-      }
+    const priceId = isSubscription ? getStripePriceId(selectedPlan) : "";
+    if (isSubscription && !isCvBuilderPlan) {
+      return jsonError("Subscriptions are only allowed for CV Builder.", 400);
     }
+    if (isSubscription && !priceId) {
+      return jsonError("The Stripe subscription price is missing.", 500);
+    }
+    // Keep idempotency scoped to this authenticated purchase and operation.
+    const attempt = isCvBuilderPlan && typeof body.attemptId === "string" &&
+      /^[a-f0-9-]{36}$/i.test(body.attemptId) ? body.attemptId : "";
+    const requestOptions = op => attempt
+      ? { idempotencyKey: `cv:${user._id}:${op}:${attempt}` } : {};
+    const customerFields = {
+      email: customerEmail, name: fullName, phone, address: buildAddress(customerDetails)
+    };
+    async function prepareCustomer() {
+      if (stripeCustomerId) {
+        try {
+          await stripe.customers.update(stripeCustomerId, customerFields);
+          return stripeCustomerId;
+        } catch (error) {
+          if (error?.code !== "resource_missing" && error?.raw?.code !== "resource_missing") throw error;
+        }
+      }
+      const created = await stripe.customers.create({
+        ...customerFields,
+        metadata: { serviceId, planId, cvId, template,
+          checkoutType: isGuestServicePlan ? "guest" : "logged-in" }
+      }, requestOptions("customer"));
+      return created.id;
+    }
+
+    // Read the current price in parallel with customer setup. Do not cache prices.
+    const [customerId, priceResult] = await Promise.all([
+      prepareCustomer(),
+      isSubscription ? validateSubscriptionPrice({ stripe, selectedPlan, stripePriceId: priceId }) : null
+    ]);
+    stripeCustomerId = customerId;
 
     /*
       Save billing details for logged-in CV Builder customers.
     */
     if (isCvBuilderPlan && user) {
-      user.billingDetails = {
+      const billingDetails = {
         firstName:
           customerDetails.firstName,
 
@@ -690,7 +622,13 @@ export async function POST(req) {
           customerDetails.city,
       };
 
-      await user.save();
+      // One write for a new customer; skip it on unchanged repeat checkouts.
+      if (user.stripeCustomerId !== stripeCustomerId ||
+          Object.entries(billingDetails).some(([key,value]) => (user.billingDetails?.[key] ?? "") !== (value ?? ""))) {
+        user.stripeCustomerId = stripeCustomerId;
+        user.billingDetails = billingDetails;
+        await user.save();
+      }
     }
 
     const metadata = {
@@ -756,29 +694,7 @@ export async function POST(req) {
     ===================================================== */
 
     if (isSubscription) {
-      if (!isCvBuilderPlan) {
-        return jsonError(
-          "Subscriptions are only allowed for CV Builder.",
-          400
-        );
-      }
-
-      const stripePriceId =
-        getStripePriceId(selectedPlan);
-
-      if (!stripePriceId) {
-        return jsonError(
-          `Stripe subscription price is missing for ${selectedPlan.name}. Check ${selectedPlan.stripePriceEnv || "stripePriceEnv"} in .env.local.`,
-          500
-        );
-      }
-
-      const { stripePrice } =
-        await validateSubscriptionPrice({
-          stripe,
-          selectedPlan,
-          stripePriceId,
-        });
+      const { stripePrice } = priceResult;
 
       const subscription =
         await stripe.subscriptions.create({
@@ -813,7 +729,7 @@ export async function POST(req) {
             "latest_invoice.payment_intent",
             "pending_setup_intent",
           ],
-        });
+        }, requestOptions("subscription"));
 
       const secrets =
         await getSubscriptionSecrets({
@@ -861,17 +777,7 @@ export async function POST(req) {
             subscriptionStatus:
               subscription.status,
 
-            latestInvoice:
-              secrets.latestInvoice,
-
-            confirmationSecret:
-              secrets.confirmationSecret,
-
-            paymentIntent:
-              secrets.paymentIntent,
-
-            pendingSetupIntent:
-              secrets.pendingSetupIntent,
+            secretType: secrets.secretType,
           }
         );
 
@@ -1025,7 +931,7 @@ export async function POST(req) {
               customerDetails
             ),
         },
-      });
+      }, requestOptions("payment"));
 
     if (!paymentIntent.client_secret) {
       if (serviceOrderId) {

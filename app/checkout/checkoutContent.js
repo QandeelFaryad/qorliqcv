@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { preconnect } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -248,6 +249,8 @@ function OrderSummary({ plan, isSubscription }) {
 }
 
 export default function CheckoutContent() {
+  preconnect("https://js.stripe.com");
+  preconnect("https://api.stripe.com", { crossOrigin: "anonymous" });
   const reduceMotion = useReducedMotion();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -320,6 +323,18 @@ export default function CheckoutContent() {
     return () => controller.abort();
   }, [status, userEmail]);
 
+  // Next dev compiles each API on first request. OPTIONS runs no payment POST.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development" || status !== "authenticated" || !selectedPlan) return;
+    const timer = setTimeout(() => {
+      for (const path of ["/api/checkout/create-intent", isSubscription
+        ? "/api/stripe/sync-subscription" : "/api/stripe/verify-one-time"]) {
+        void fetch(path, { method: "OPTIONS", cache: "no-store" }).catch(() => {});
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [status, selectedPlan, isSubscription]);
+
   // Deferred Stripe Elements: render payment methods immediately, without
   // creating a PaymentIntent or subscription before the billing form is ready.
   const stripeAppearance = useMemo(() => {
@@ -342,7 +357,7 @@ currency: "gbp",
         },
       },
     };
-  }, [selectedPlan]);
+  }, [selectedPlan, isSubscription]);
 
   const markSuccess = useCallback((intentId) => {
     if (verified) return;
@@ -377,7 +392,7 @@ currency: "gbp",
             </motion.div>
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-7">
               <div className="min-w-0 space-y-5">
-                <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : 0.08 }} id="payment-section" aria-labelledby="payment-heading" className="scroll-mt-6 rounded-[22px] border border-border bg-surface p-4 shadow-[0_6px_28px_rgba(7,24,63,0.04)] sm:p-6">
+                <motion.section initial={false} id="payment-section" aria-labelledby="payment-heading" className="scroll-mt-6 rounded-[22px] border border-border bg-surface p-4 shadow-[0_6px_28px_rgba(7,24,63,0.04)] sm:p-6">
                   <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
                     <div>
                       <h2 id="payment-heading" className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.03em]"><CreditCard size={19} className="text-accent" /> Payment details</h2>
@@ -386,19 +401,19 @@ currency: "gbp",
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"><ShieldCheck size={13} /> Secure</span>
                   </div>
                   <div className="mt-5 min-h-[205px]">
-                    {status !== "authenticated" ? (
+                    {status === "unauthenticated" ? (
                       <div className="flex min-h-[180px] flex-col items-center justify-center text-center">
                         <InlineSpinner className="text-accent" />
-                        <p className="mt-3 text-[13px] text-text-secondary">{status === "loading" ? "Checking your account…" : "Redirecting to login…"}</p>
+                        <p className="mt-3 text-[13px] text-text-secondary">Redirecting to login…</p>
                       </div>
                     ) : !stripePromise ? (
                       <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-[13px] text-red-800">Stripe is not configured. Add NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY.</div>
                     ) : stripeAppearance ? (
-                      <Elements stripe={stripePromise} options={stripeAppearance}>
+                      <Elements key={JSON.stringify([planId, cvId, template])} stripe={stripePromise} options={stripeAppearance}>
                         <StripePaymentForm
                           planId={planId} cvId={cvId} template={template}
                           isSubscription={isSubscription} customerForm={customerForm}
-                          onError={notify} onVerified={markSuccess} disabled={verified}
+                          onError={notify} onVerified={markSuccess} checkingAccount={status !== "authenticated" || !userEmail} disabled={verified}
                         />
                       </Elements>
                     ) : (
@@ -425,7 +440,7 @@ currency: "gbp",
   );
 }
 
-function StripePaymentForm({ planId, cvId, template, isSubscription, customerForm, onError, onVerified, disabled }) {
+function StripePaymentForm({ planId, cvId, template, isSubscription, customerForm, onError, onVerified, checkingAccount, disabled }) {
   const reduceMotion = useReducedMotion();
   const stripe = useStripe();
   const elements = useElements();
@@ -434,30 +449,52 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
   const processingRef = useRef(false);
   const confirmedRef = useRef(false);
   const intentRef = useRef(null);
+  const attemptRef = useRef(null);
+  const [stage, setStage] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const mountedAt = useRef(null);
+  useEffect(() => { mountedAt.current = performance.now(); }, []);
+  const report = (label, since) => {
+    if (process.env.NODE_ENV === "development" && since !== null)
+      console.info("[Checkout]", label, Math.round(performance.now() - since), "ms");
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (processingRef.current || confirmedRef.current || disabled) return;
+    if (processingRef.current || confirmedRef.current || checkingAccount || disabled) return;
     if (!stripe || !elements || !ready) { onError("Payment options are still loading. Please try again shortly."); return; }
     if (!hasCompleteBilling(customerForm)) { onError("Please complete all required billing information before paying."); document.getElementById("billing-heading")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerForm.email.trim())) { onError("Please enter a valid billing email address."); return; }
 
     processingRef.current = true;
     setProcessing(true);
+    setStage("Checking payment details…");
+    let started = performance.now();
     try {
       const { error: elementsError } = await elements.submit();
+      report("Validate form", started);
       if (elementsError) { onError(elementsError.message || "Please check your payment details."); return; }
 
       // Server creates the actual intent ONLY after the customer's billing
       // details and Stripe payment inputs have passed validation.
+      const payload = { planId, cvId, template, customerForm };
+      const snapshot = JSON.stringify(payload);
+      if (attemptRef.current?.snapshot !== snapshot) {
+        attemptRef.current = { snapshot, id: window.crypto.randomUUID?.() };
+        intentRef.current = null;
+      }
       let intentData = intentRef.current;
       if (!intentData) {
+        setStage("Preparing payment…");
+        started = performance.now();
         const response = await fetch("/api/checkout/create-intent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ planId, cvId, template, customerForm }),
+          body: JSON.stringify({ ...payload, attemptId: attemptRef.current.id }),
         });
         intentData = await response.json().catch(() => ({}));
+        report("Create intent", started);
         if (!response.ok || !intentData.success || !intentData.clientSecret) {
           onError(intentData.error || "Could not start payment. Check your billing details and try again.");
           return;
@@ -467,6 +504,8 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
       }
       const subscriptionId = intentData.subscriptionId || "";
       const successPath = paymentSuccessUrl({ cvId, template, planId });
+      setStage("Confirming with Stripe…");
+      started = performance.now();
       const { error: stripeError, paymentIntent } = await stripe.confirmPayment({
         elements,
         clientSecret: intentData.clientSecret,
@@ -489,13 +528,22 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
           return_url: `${window.location.origin}${successPath}`,
         },
       });
+      report("Stripe confirmation", started);
       if (stripeError) { onError(stripeError.message || "Payment could not be completed. Please try again."); return; }
-      if (!paymentIntent) { onError("Payment confirmation is pending. Please check your account before retrying."); return; }
-      if (paymentIntent.status === "processing") { onError("Your payment is processing. Please wait for confirmation before trying again.", "success"); return; }
+      if (!paymentIntent || paymentIntent.status === "processing") {
+        confirmedRef.current = true;
+        setLocked(true);
+        setStage("Payment pending · Check dashboard");
+        onError("Payment is pending. Check your dashboard before trying again.");
+        return;
+      }
       if (paymentIntent.status !== "succeeded") { onError("Payment has not been completed. Please check your payment method."); return; }
 
       // Prevent a second charge even if server verification subsequently fails.
       confirmedRef.current = true;
+      setLocked(true);
+      setStage("Verifying access…");
+      started = performance.now();
       // Successful Stripe status alone isn't enough: preserve backend verification.
       if (isSubscription) {
         if (!subscriptionId) { onError("Payment received, but subscription details are missing. Please contact support; do not pay again."); return; }
@@ -504,7 +552,7 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
           body: JSON.stringify({ subscriptionId, planId, customerForm }),
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.success) {
+        if (!response.ok || !data.success || data.hasActiveSubscription !== true) {
           onError(data.error || "Payment received, but subscription verification is pending. Please contact support; do not pay again.");
           return;
         }
@@ -519,11 +567,13 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
           return;
         }
       }
+      report("Server verification", started);
       onVerified(paymentIntent.id);
     } catch (error) {
       console.error("Checkout confirmation error:", error);
       onError("Unable to confirm payment status. If you were charged, please contact support instead of paying again.");
     } finally {
+      setStage(last => last === "Verifying access…" ? "Payment received · Check dashboard" : last);
       processingRef.current = false;
       setProcessing(false);
     }
@@ -532,7 +582,8 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
   return (
     <form onSubmit={handleSubmit} noValidate>
       <div className="relative min-h-[205px] w-full bg-white p-0 dark:rounded-xl dark:p-3">
-        {!ready && (
+        {loadFailed && <button type="button" onClick={() => window.location.reload()} className="rounded-xl border px-4 py-3 text-sm text-[#07183F]">Reload payment form</button>}
+        {!ready && !loadFailed && (
           <div
             role="status"
             aria-label="Loading secure payment methods"
@@ -545,16 +596,16 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
           </div>
         )}
         <PaymentElement
-          onReady={() => setReady(true)}
-          onLoadError={(event) => onError(event.error?.message || "Payment options failed to load.")}
+          onReady={() => { setReady(true); setLoadFailed(false); report("Payment form ready", mountedAt.current); }}
+          onLoadError={(event) => { setLoadFailed(true); setReady(false); onError(event.error?.message || "Payment options failed to load."); }}
           options={PAYMENT_ELEMENT_OPTIONS}
         />
       </div>
       <div className="fixed inset-x-0 bottom-0 z-[90] border-t border-border bg-surface/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_30px_rgba(7,24,63,0.08)] backdrop-blur-lg sm:static sm:mt-5 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none">
-      <motion.button type="submit" disabled={!ready || !stripe || !elements || processing || disabled || confirmedRef.current}
+      <motion.button type="submit" disabled={checkingAccount || !ready || !stripe || !elements || processing || disabled || confirmedRef.current}
         whileHover={reduceMotion ? undefined : { scale: 1.01 }} whileTap={reduceMotion ? undefined : { scale: 0.985 }} transition={{ duration: reduceMotion ? 0 : 0.18 }}
         className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#07183F] px-4 text-[14px] font-semibold text-white transition-colors  disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent dark:text-[#07183F]">
-        {processing ? <><InlineSpinner /> Processing securely…</> : <><LockKeyhole size={16} /> {isSubscription ? "Order now · Start subscription" : "Order now · Confirm payment"} <ArrowRight size={16} /></>}
+        {processing ? <><InlineSpinner /> {stage}</> : locked ? stage : checkingAccount ? "Checking your account…" : <><LockKeyhole size={16} /> {isSubscription ? "Order now · Start subscription" : "Order now · Confirm payment"} <ArrowRight size={16} /></>}
       </motion.button>
       </div>
       <p className="mt-3 text-center text-[11px] text-text-muted">Encrypted payment · Securely processed by Stripe</p>

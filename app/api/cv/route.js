@@ -3,6 +3,11 @@ import { connectDB } from "@/lib/mongodb";
 import CV from "@/models/CV";
 import { authOptions } from "@/lib/authOptions";
 import { getServerSession } from "next-auth";
+import { start } from "workflow/api";
+
+import {
+  cvReminderWorkflow,
+} from "@/workflows/cvReminder";
 
 
 
@@ -211,6 +216,26 @@ if (
   );
 }
 
+// ==========================================
+// REMINDER TIME
+// ==========================================
+
+// Localhost = 1 minute
+// Production = 15 minutes
+
+const reminderMinutes =
+  process.env.NODE_ENV === "development"
+    ? 1
+    : 15;
+
+const reminderTime = new Date(
+  Date.now() + reminderMinutes * 60 * 1000
+);
+
+// ==========================================
+// CREATE CV
+// ==========================================
+
 const cv = await CV.create({
   ...payload,
 
@@ -218,15 +243,13 @@ const cv = await CV.create({
 
   isdownload: false,
 
+  // Existing 24-hour expiry
+
   expiresAt: new Date(
     Date.now() + 24 * 60 * 60 * 1000
   ),
 
-  // Reminder after 15 minutes
-
-  reminderAt: new Date(
-    Date.now() + 15 * 60 * 1000
-  ),
+  reminderAt: reminderTime,
 
   reminderSentAt: null,
 
@@ -238,6 +261,36 @@ const cv = await CV.create({
 
   lastEditedAt: null,
 });
+
+// ==========================================
+// START AUTOMATIC REMINDER WORKFLOW
+// ==========================================
+
+try {
+  const run = await start(
+    cvReminderWorkflow,
+
+    [
+      cv._id.toString(),
+      reminderTime.getTime(),
+    ]
+  );
+
+  console.log(
+    "CV REMINDER WORKFLOW STARTED:",
+    {
+      cvId: cv._id.toString(),
+      runId: run.runId,
+      reminderMinutes,
+      reminderTime,
+    }
+  );
+} catch (error) {
+  console.error(
+    "CV reminder workflow failed to start:",
+    error?.message
+  );
+}
 
 // Read the actual stored document directly from MongoDB.
 const storedCV = await CV.collection.findOne(

@@ -1,3 +1,4 @@
+import { scheduleAccess } from "@/lib/billingQueue";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getServerSession } from "next-auth";
@@ -423,6 +424,13 @@ export async function POST(req) {
       const accessExpiresAt =
         addDays(paidAt, 3);
 
+      if (metadata.serviceId !== "cv-builder" || paymentIntent.invoice ||
+          metadata.userId !== String(user._id) || !["one-time","one_time","onetime","one time"].includes(metadata.planId)) {
+        return jsonError("Unable to verify one-time purchase.",403);
+      }
+      if (accessExpiresAt <= now || (user.subscriptionStartDate && +user.subscriptionStartDate > +paidAt)) {
+        return jsonError("This purchase has expired or been replaced.",409);
+      }
       /*
         A later one-time purchase replaces an existing
         subscription and gives three days of access.
@@ -455,7 +463,7 @@ export async function POST(req) {
               lastPaymentStatus: "paid",
               oneTimeAccessStatus: "active",
                 downloadLimit: 1,
-  downloadUsed: 0,
+  ...(user.stripePaymentIntentId !== paymentIntent.id ? {downloadUsed:0} : {}),
 
               /*
                 These values are retained for compatibility
@@ -501,6 +509,7 @@ export async function POST(req) {
         );
       }
 
+      await scheduleAccess(updatedUser);
       await updateUserServiceOrderStatus(
         user._id,
         paymentIntent.id,

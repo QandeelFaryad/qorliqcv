@@ -1155,6 +1155,486 @@ const fields = [
   },
 ];
 
+// ==========================================
+// INVOICE HISTORY
+// ==========================================
+
+function InvoiceHistory() {
+  const [rows, setRows] =
+    useState([]);
+
+  const [next, setNext] =
+    useState(null);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [error, setError] =
+    useState("");
+
+  const active = useRef(null);
+
+  // ==========================================
+  // LOAD INVOICES
+  // ==========================================
+
+  const load = useCallback(
+    async (cursor = null) => {
+      active.current?.abort();
+
+      const controller =
+        new AbortController();
+
+      active.current = controller;
+
+      setLoading(true);
+      setError("");
+
+      try {
+        const query = cursor
+          ? "?" + new URLSearchParams(cursor)
+          : "";
+
+        const response = await fetch(
+          "/api/user/invoices" + query,
+          {
+            method: "GET",
+
+            credentials: "same-origin",
+
+            cache: "no-store",
+
+            signal: controller.signal,
+          }
+        );
+
+        const data = await response.json();
+
+        if (
+          !response.ok ||
+          !Array.isArray(data.rows)
+        ) {
+          throw new Error(
+            data.error ||
+              "Unable to load invoices."
+          );
+        }
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setRows((previous) => {
+          const all = cursor
+            ? [...previous, ...data.rows]
+            : data.rows;
+
+          return [
+            ...new Map(
+              all.map((row) => [
+                row.id,
+                row,
+              ])
+            ).values(),
+          ].sort(
+            (a, b) => b.paid - a.paid
+          );
+        });
+
+        setNext(data.next);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setError(
+            error.message ||
+              "Could not load invoices. Please refresh."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  // ==========================================
+  // AUTOMATIC LOAD
+  // ==========================================
+
+  useEffect(() => {
+    load();
+
+    return () => {
+      active.current?.abort();
+    };
+  }, [load]);
+
+  return (
+    <section
+      className={panel}
+      aria-busy={loading}
+    >
+      {/* HEADER */}
+
+      <div
+        className="
+          flex flex-wrap
+          items-center
+          justify-between
+          gap-3
+          border-b
+          border-[var(--qd-border)]
+          p-5 sm:p-6
+        "
+      >
+        <div>
+          <h2 className="text-base font-semibold">
+            Invoice history
+          </h2>
+
+          <p
+            className="
+              mt-1
+              text-xs
+              text-[var(--qd-text-secondary)]
+            "
+          >
+            View and download your payment invoices.
+          </p>
+        </div>
+
+        {/* REFRESH BUTTON */}
+
+        <button
+          type="button"
+          className={secondary}
+          disabled={loading}
+          onClick={() => load()}
+        >
+          <RefreshCw
+            size={16}
+            className={
+              loading
+                ? "animate-spin"
+                : ""
+            }
+          />
+
+          Refresh
+        </button>
+      </div>
+
+      {/* ERROR MESSAGE */}
+
+      {error && (
+        <div
+          role="alert"
+          className="
+            mx-5 my-4
+            flex items-center gap-3
+            rounded-xl
+            border border-red-500/20
+            bg-red-500/10
+            p-4
+            text-sm text-red-500
+          "
+        >
+          <AlertCircle
+            size={18}
+            className="shrink-0"
+          />
+
+          {error}
+        </div>
+      )}
+
+      {/* LOADING */}
+
+      {loading && rows.length === 0 && (
+        <div
+          className="
+            flex flex-col
+            items-center
+            justify-center
+            gap-3
+            px-5 py-12
+          "
+        >
+          <LoaderCircle
+            size={26}
+            className="
+              animate-spin
+              text-[var(--qd-accent)]
+            "
+          />
+
+          <p
+            className="
+              text-sm
+              text-[var(--qd-text-secondary)]
+            "
+          >
+            Loading your invoices...
+          </p>
+        </div>
+      )}
+
+      {/* EMPTY STATE */}
+
+      {!loading &&
+        !error &&
+        rows.length === 0 && (
+          <div
+            className="
+              flex flex-col
+              items-center
+              justify-center
+              px-5 py-12
+              text-center
+            "
+          >
+            <div
+              className="
+                mb-4
+                flex h-14 w-14
+                items-center justify-center
+                rounded-2xl
+                bg-[var(--qd-background-soft)]
+              "
+            >
+              <ReceiptText
+                size={25}
+                className="
+                  text-[var(--qd-accent)]
+                "
+              />
+            </div>
+
+            <h3 className="text-sm font-semibold">
+              {next
+                ? "Check earlier payments"
+                : "No invoices yet"}
+            </h3>
+
+            <p
+              className="
+                mt-2
+                max-w-[320px]
+                text-xs
+                leading-6
+                text-[var(--qd-text-secondary)]
+              "
+            >
+              {next
+                ? "Load earlier payments to find more invoices."
+                : "Your invoices will appear here after a successful payment."}
+            </p>
+          </div>
+        )}
+
+      {/* INVOICE LIST */}
+
+      <div className="divide-y divide-[var(--qd-border)]">
+        {rows.map((invoice) => (
+          <div
+            key={invoice.id}
+            className="
+              flex flex-col
+              gap-4
+              p-5
+              transition-colors
+              hover:bg-[var(--qd-background-soft)]
+              sm:p-6
+              lg:flex-row
+              lg:items-center
+              lg:justify-between
+            "
+          >
+            {/* INVOICE DETAILS */}
+
+            <div
+              className="
+                flex min-w-0
+                items-start gap-3
+              "
+            >
+              <span
+                className="
+                  flex h-11 w-11
+                  shrink-0
+                  items-center
+                  justify-center
+                  rounded-xl
+                  border
+                  border-[var(--qd-border)]
+                  bg-[var(--qd-background-soft)]
+                "
+              >
+                <ReceiptText
+                  size={21}
+                  className="
+                    text-[var(--qd-accent)]
+                  "
+                />
+              </span>
+
+              <div className="min-w-0">
+                {/* PACKAGE NAME */}
+
+                <p
+                  className="
+                    break-words
+                    text-sm
+                    font-semibold
+                    text-[var(--qd-text-primary)]
+                  "
+                >
+                  {invoice.item}
+                </p>
+
+                {/* PAYMENT DATE */}
+
+                <p
+                  className="
+                    mt-1.5
+                    flex items-center
+                    gap-1.5
+                    text-xs
+                    text-[var(--qd-text-muted)]
+                  "
+                >
+                  <CalendarDays size={13} />
+
+                  {formatDate(
+                    invoice.paid * 1000
+                  )}
+                </p>
+
+                {/* INVOICE NUMBER */}
+
+                <p
+                  className="
+                    mt-1.5
+                    break-all
+                    text-[11px]
+                    text-[var(--qd-text-muted)]
+                  "
+                >
+                  {invoice.number}
+                </p>
+              </div>
+            </div>
+
+            {/* PAYMENT AMOUNT AND DOWNLOAD */}
+
+            <div
+              className="
+                flex flex-wrap
+                items-center
+                justify-between
+                gap-3
+                lg:justify-end
+              "
+            >
+              {/* AMOUNT */}
+
+              <div
+                className="
+                  flex items-center
+                  gap-3
+                "
+              >
+                <span
+                  className="
+                    text-[15px]
+                    font-semibold
+                    tabular-nums
+                    text-[var(--qd-text-primary)]
+                  "
+                >
+                  {invoice.amount}
+                </span>
+
+                {/* PAID STATUS */}
+
+                <Status value="paid" />
+              </div>
+
+              {/* DOWNLOAD BUTTON */}
+
+              {invoice.action ? (
+                <a
+                  href={
+                    "/api/user/invoices?id=" +
+                    encodeURIComponent(
+                      invoice.id
+                    )
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={secondary}
+                  aria-label={
+                    invoice.action +
+                    " " +
+                    invoice.number
+                  }
+                >
+                  <Download size={16} />
+
+                  {invoice.action}
+                </a>
+              ) : (
+                <span
+                  className="
+                    text-xs
+                    text-[var(--qd-text-muted)]
+                  "
+                >
+                  PDF unavailable
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* LOAD MORE */}
+
+      {next && (
+        <div
+          className="
+            border-t
+            border-[var(--qd-border)]
+            p-5
+            text-center
+          "
+        >
+          <button
+            type="button"
+            className={secondary}
+            disabled={loading}
+            onClick={() => load(next)}
+          >
+            {loading ? (
+              <>
+                <LoaderCircle
+                  size={16}
+                  className="animate-spin"
+                />
+
+                Loading...
+              </>
+            ) : (
+              "Load more invoices"
+            )}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ============================================
 // BILLING PAGE
 // ============================================
@@ -1603,19 +2083,19 @@ export default function BillingPage() {
   // INVOICE
   // ==========================================
 
-  function handleInvoice(invoice) {
-    try {
-      downloadInvoice(
-        invoice,
-        billing
-      );
-    } catch (error) {
-      showError(
-        error.message ||
-          "Unable to download invoice."
-      );
-    }
+function handleInvoice(invoice) {
+  try {
+    downloadInvoice(
+      invoice,
+      billing
+    );
+  } catch (error) {
+    showError(
+      error.message ||
+        "Unable to download invoice."
+    );
   }
+}
 
   // ==========================================
   // BILLING INFORMATION ROWS
@@ -2115,7 +2595,9 @@ export default function BillingPage() {
               </dl>
             </section>
 
-            {/* INVOICE HISTORY */}
+           {/* INVOICE HISTORY */}
+
+<InvoiceHistory />
 
             <section className={panel}>
               <div className="border-b border-[var(--qd-border)] p-5 sm:p-6">

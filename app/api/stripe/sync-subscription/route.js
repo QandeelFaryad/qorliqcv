@@ -1,3 +1,5 @@
+import { scheduleAccess } from "@/lib/billingQueue";
+import { resetAccess, ended, periodEnd } from "@/lib/billingAccess";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getServerSession } from "next-auth";
@@ -376,6 +378,25 @@ export async function POST(req) {
     const subscriptionEndDate =
       detectedEndDate;
 
+    const liveEnd = periodEnd(subscription);
+    if (liveEnd && subscriptionEndDate) subscriptionEndDate.setTime(liveEnd);
+    if (subscription.metadata?.userId && subscription.metadata.userId !== String(user._id)) {
+      return errorResponse("This subscription belongs to another account.",403);
+    }
+    if (!subscription.metadata?.userId && (!user.stripeCustomerId || user.stripeCustomerId !== subscriptionCustomerId)) {
+      return errorResponse("Unable to verify subscription ownership.",403);
+    }
+    if (ended(subscription, liveEnd || subscriptionEndDate?.getTime()) ||
+        (!stripeActive && user.subscriptionEndDate && user.subscriptionEndDate <= now)) {
+      if (user.stripeSubscriptionId === subscription.id) {
+        await resetAccess(user,subscription.id,user.subscriptionEndDate);
+      }
+      return errorResponse("This subscription has ended.",409);
+    }
+    if (!stripeActive || !subscriptionEndDate) return errorResponse("Subscription is not active.",409);
+    if (user.stripeSubscriptionId !== subscription.id && user.subscriptionStartDate &&
+        subscription.created * 1000 < +user.subscriptionStartDate) return errorResponse("Subscription superseded.",409);
+
     const isExpired = Boolean(
       subscriptionEndDate &&
         subscriptionEndDate <= now
@@ -536,8 +557,9 @@ export async function POST(req) {
         : 0;
 
     const updatedUser =
-      await User.findByIdAndUpdate(
-        user._id,
+      await User.findOneAndUpdate(
+        { _id:user._id, stripeSubscriptionId:user.stripeSubscriptionId || { $in:["",null] },
+          stripePaymentIntentId:user.stripePaymentIntentId || { $in:["",null] } },
         {
           $set: {
             plan: isActive
@@ -597,7 +619,8 @@ export async function POST(req) {
               - annual   → 120 downloads
             */
             downloadLimit,
-            downloadUsed: 0,
+            ...(user.stripeSubscriptionId !== subscription.id || user.plan !== finalPlan
+              ? { downloadUsed: 0 } : {}),
 
             updatedAt: now,
           },
@@ -630,6 +653,7 @@ export async function POST(req) {
       );
     }
 
+    await scheduleAccess(updatedUser);
     console.log(
       "Subscription synced successfully:",
       {

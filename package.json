@@ -37,7 +37,8 @@
     "swiper": "^12.0.3",
     "tesseract.js": "^7.0.0",
     "uuid": "^9.0.1",
-    "word-extractor": "^1.0.4"
+    "word-extractor": "^1.0.4",
+    "workflow": "^5.13.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

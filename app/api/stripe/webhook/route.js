@@ -1,3 +1,5 @@
+import { scheduleAccess, queueInvoice } from "@/lib/billingQueue";
+import { resetAccess, ended, periodEnd } from "@/lib/billingAccess";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
@@ -552,6 +554,9 @@ async function syncSubscriptionObject(
     subscription
   );
 
+  const liveEnd = periodEnd(subscription);
+  if (liveEnd && subscriptionEndDate) subscriptionEndDate.setTime(liveEnd);
+
   const now = new Date();
 
   const stripeActive =
@@ -563,8 +568,7 @@ async function syncSubscriptionObject(
       subscriptionEndDate <= now
   );
 
-  const isActive =
-    stripeActive && !isExpired;
+  const isActive = stripeActive && Boolean(subscriptionEndDate) && !isExpired;
 
   const failedStatuses = [
     "past_due",
@@ -597,6 +601,27 @@ async function syncSubscriptionObject(
     customerId,
     email,
   });
+
+  if (!existingUser) return null;
+  const same = existingUser.stripeSubscriptionId === subscription.id;
+  if (ended(subscription, liveEnd || subscriptionEndDate?.getTime())) {
+    if (same) await resetAccess(existingUser, subscription.id, existingUser.subscriptionEndDate);
+    return null;
+  }
+  if (!isActive) {
+    // Incomplete checkouts must not overwrite paid access.
+    if (same && ["past_due","paused"].includes(subscription.status)) {
+      if (existingUser.subscriptionEndDate && existingUser.subscriptionEndDate <= now) {
+        await resetAccess(existingUser, subscription.id, existingUser.subscriptionEndDate);
+      } else {
+        await User.updateOne({ _id: existingUser._id, stripeSubscriptionId: subscription.id },
+          {$set:{subscriptionStatus:subscription.status,hasActiveSubscription:false,lastPaymentStatus:"failed"}});
+      }
+    }
+    return null;
+  }
+  if (!same && existingUser.subscriptionStartDate &&
+      subscription.created * 1000 < +existingUser.subscriptionStartDate) return null;
 
   const isNewPurchase =
     isActive &&
@@ -669,20 +694,13 @@ async function syncSubscriptionObject(
       buildBillingDetails(metadata, email);
   }
 
-  const updatedUser =
-    await updateUserByIdentifiers({
-      userId,
-      customerId,
-      email,
-
-      update: {
-        $set: updateSet,
-
-        $unset: {
-          cvBuilderOfferStartedAt: "",
-        },
-      },
-    });
+  const updatedUser = await User.findOneAndUpdate(
+    { _id: existingUser._id, stripeSubscriptionId: existingUser.stripeSubscriptionId || { $in: ["",null] },
+      stripePaymentIntentId: existingUser.stripePaymentIntentId || { $in: ["",null] } },
+    { $set: updateSet, $unset: { cvBuilderOfferStartedAt: "" } },
+    { new: true, runValidators: true }
+  );
+  if (updatedUser) await scheduleAccess(updatedUser);
 
   console.log(
     "Stripe subscription synchronized:",
@@ -804,6 +822,13 @@ async function updateOneTimePayment(
         email,
       });
 
+    if (!existingUser || +addDays(paidAt,3) <= Date.now() ||
+        (existingUser.subscriptionStartDate && +existingUser.subscriptionStartDate > +paidAt)) return existingUser;
+    if (existingUser.stripePaymentIntentId === paymentIntent.id) {
+      await scheduleAccess(existingUser);
+      return existingUser;
+    }
+
     /*
       A later one-time purchase replaces an existing
       subscription. Cancel it to prevent future renewal.
@@ -874,6 +899,7 @@ async function updateOneTimePayment(
         },
       });
 
+    await scheduleAccess(updatedUser);
     await updateUserServiceOrderArray(
       paymentIntent,
       "paid"
@@ -1331,26 +1357,14 @@ export async function POST(req) {
     switch (event.type) {
       case "customer.subscription.created":
       case "customer.subscription.updated": {
-        const subscription =
-          event.data.object;
-
-        await syncSubscriptionObject(
-          stripe,
-          subscription
-        );
-
+        await syncSubscriptionById(stripe, event.data.object.id);
         break;
       }
 
       case "customer.subscription.deleted": {
-        const subscription =
-          event.data.object;
-
-        await syncSubscriptionObject(
-          stripe,
-          subscription
-        );
-
+        const id = event.data.object.id;
+        const owner = await User.findOne({stripeSubscriptionId:id});
+        if (owner) await resetAccess(owner,id,owner.subscriptionEndDate);
         break;
       }
 
@@ -1361,6 +1375,10 @@ export async function POST(req) {
 
         const subscriptionId =
           getInvoiceSubscriptionId(invoice);
+
+        if (invoice.status === "paid" && invoice.amount_paid > 0) {
+          await queueInvoice("invoice", invoice.id);
+        }
 
         if (subscriptionId) {
           await syncSubscriptionById(
@@ -1393,6 +1411,12 @@ export async function POST(req) {
         const paymentIntent =
           event.data.object;
 
+        // Direct payments created by this app carry serviceId and planId.
+        // Stripe-generated invoice payments must never become one-time CV passes.
+        if (getPaymentIntentInvoiceId(paymentIntent) ||
+            !paymentIntent.metadata?.serviceId || paymentIntent.metadata?.planType === "subscription" || !paymentIntent.metadata?.planId) break;
+        if (paymentIntent.amount_received > 0) await queueInvoice("direct", paymentIntent.id);
+
         await handleSuccessfulPaymentIntent(
           stripe,
           paymentIntent
@@ -1405,6 +1429,7 @@ export async function POST(req) {
         const paymentIntent =
           event.data.object;
 
+        if (!paymentIntent.metadata?.serviceId || paymentIntent.metadata?.planType === "subscription" || getPaymentIntentInvoiceId(paymentIntent)) break;
         await handleFailedPaymentIntent(
           stripe,
           paymentIntent

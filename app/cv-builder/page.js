@@ -1281,57 +1281,214 @@ function TemplateCard({ template, selectedColor, onColorChange, onUse, index }) 
 
 function OldCVPopup({ template, selectedColor, onClose }) {
   const router = useRouter();
+
   const [uploading, setUploading] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState("");
+
+  /* =========================================
+     DOUBLE CLICK PROTECTION
+  ========================================= */
+
+  const actionLock = useRef(false);
+  const fileInputRef = useRef(null);
+  const lastPickerClick = useRef(0);
+
+  const busy = uploading || opening;
+
+  /* =========================================
+     BODY SCROLL LOCK
+  ========================================= */
 
   useEffect(() => {
     const previous = document.body.style.overflow;
+
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
+
+    return () => {
+      document.body.style.overflow = previous;
+    };
   }, []);
 
-  const goEmptyCreate = () => {
-    localStorage.removeItem("qorliq-old-cv-data");
-    router.push(
-      `/cv-builder/create?template=${template.id}&color=${encodeURIComponent(
-        selectedColor || template.colors[0]
-      )}`
-    );
+  /* =========================================
+     SAFE CLOSE POPUP
+  ========================================= */
+
+  const handleClose = () => {
+    if (actionLock.current || busy) return;
+
+    onClose();
   };
 
+  /* =========================================
+     OPEN FILE SELECTOR
+  ========================================= */
+
+  const handleFilePicker = () => {
+    if (actionLock.current || busy) return;
+
+    const now = Date.now();
+
+    // Prevent rapid double clicks and mobile taps.
+
+    if (now - lastPickerClick.current < 800) {
+      return;
+    }
+
+    lastPickerClick.current = now;
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+      fileInputRef.current.click();
+    }
+  };
+
+  /* =========================================
+     OPEN EMPTY TEMPLATE
+  ========================================= */
+
+  const goEmptyCreate = () => {
+    if (actionLock.current || busy) return;
+
+    // Immediate lock before React state updates.
+
+    actionLock.current = true;
+    setOpening(true);
+
+    try {
+      localStorage.removeItem("qorliq-old-cv-data");
+
+      const params = new URLSearchParams();
+
+      params.set("template", template.id);
+
+      params.set(
+        "color",
+        selectedColor ||
+          template.colors?.[0] ||
+          "#2563EB"
+      );
+
+      router.push(
+        `/cv-builder/create?${params.toString()}`
+      );
+
+      // Keep locked until navigation completes.
+
+    } catch (error) {
+      console.error("Open template error:", error);
+
+      actionLock.current = false;
+      setOpening(false);
+
+      alert("Unable to open template. Please try again.");
+    }
+  };
+
+  /* =========================================
+     OLD CV UPLOAD
+  ========================================= */
+
   const handleOldCVUpload = async (event) => {
-    const file = event.target.files?.[0];
+    if (actionLock.current || busy) return;
+
+    const input = event.target;
+    const file = input.files?.[0];
+
     if (!file) return;
 
-    const allowedExtensions = [".pdf", ".doc", ".docx", ".txt"];
+    /* =========================================
+       VALIDATE FILE EXTENSION
+    ========================================= */
+
+    const allowedExtensions = [
+      ".pdf",
+      ".doc",
+      ".docx",
+      ".txt",
+    ];
+
     const fileName = file.name.toLowerCase();
-    const isAllowed = allowedExtensions.some((extension) =>
-      fileName.endsWith(extension)
+
+    const isAllowed = allowedExtensions.some(
+      (extension) => fileName.endsWith(extension)
     );
 
     if (!isAllowed) {
+      input.value = "";
+
       alert("Please upload PDF, DOC, DOCX or TXT file only.");
+
       return;
     }
+
+    /* =========================================
+       VALIDATE FILE SIZE — 15 MB
+    ========================================= */
+
+    const MAX_FILE_SIZE = 15 * 1024 * 1024;
+
+    if (file.size > MAX_FILE_SIZE) {
+      input.value = "";
+
+      alert("Maximum allowed CV upload size is 15 MB.");
+
+      return;
+    }
+
+    if (file.size === 0) {
+      input.value = "";
+
+      alert("The selected file is empty.");
+
+      return;
+    }
+
+    /* =========================================
+       IMMEDIATE UPLOAD LOCK
+    ========================================= */
+
+    actionLock.current = true;
 
     setUploading(true);
     setUploadedFileName(file.name);
 
+    let navigationStarted = false;
+
     try {
+      /* =========================================
+         PREPARE FORM DATA
+      ========================================= */
+
       const formData = new FormData();
+
       formData.append("file", file);
+
+      /* =========================================
+         EXTRACT CV DATA
+      ========================================= */
 
       const response = await fetch("/api/cv/extract", {
         method: "POST",
         body: formData,
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        alert(result.error || "Unable to extract CV data.");
-        return;
+      if (
+        !response.ok ||
+        !result?.success ||
+        !result?.data
+      ) {
+        throw new Error(
+          result?.error ||
+            "Unable to extract CV data."
+        );
       }
+
+      /* =========================================
+         PRESERVE EXTRACTED CV DATA
+      ========================================= */
 
       const oldCVData = {
         uploaded: true,
@@ -1339,98 +1496,446 @@ function OldCVPopup({ template, selectedColor, onClose }) {
         ...result.data,
       };
 
-      localStorage.setItem("qorliq-old-cv-data", JSON.stringify(oldCVData));
+      localStorage.setItem(
+        "qorliq-old-cv-data",
+        JSON.stringify(oldCVData)
+      );
+
+      /* =========================================
+         PREPARE CREATE PAGE URL
+      ========================================= */
+
+      const params = new URLSearchParams();
+
+      params.set("template", template.id);
+
+      params.set(
+        "color",
+        selectedColor ||
+          template.colors?.[0] ||
+          "#2563EB"
+      );
+
+      params.set("oldcv", "yes");
+
+      /* =========================================
+         REDIRECT TO CREATE PAGE
+      ========================================= */
 
       router.push(
-        `/cv-builder/create?template=${template.id}&color=${encodeURIComponent(
-          selectedColor || template.colors[0]
-        )}&oldcv=yes`
+        `/cv-builder/create?${params.toString()}`
       );
+
+      navigationStarted = true;
+
     } catch (error) {
       console.error("Old CV upload error:", error);
-      alert("Unable to upload or extract this CV.");
+
+      setUploadedFileName("");
+
+      alert(
+        error.message ||
+          "Unable to upload or extract this CV."
+      );
+
     } finally {
-      setUploading(false);
+      input.value = "";
+
+      // Unlock only if upload or navigation initiation failed.
+
+      if (!navigationStarted) {
+        actionLock.current = false;
+
+        setUploading(false);
+        setOpening(false);
+      }
     }
   };
 
+  /* =========================================
+     POPUP UI
+  ========================================= */
+
   return (
-    <motion.div initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}} transition={{duration: 0.2}} className="fixed inset-0 z-[100001] flex items-center justify-center overflow-y-auto bg-slate-950/65 px-3 py-4 backdrop-blur-sm sm:px-4 sm:py-6" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <motion.div initial={{opacity: 0, y: 18, scale: 0.98}} animate={{opacity: 1, y: 0, scale: 1}} exit={{opacity: 0, y: 10, scale: 0.98}} transition={{duration: 0.28, ease: smoothEase}} role="dialog" aria-modal="true" aria-label={`Use ${template.name}`} className="w-full max-w-[420px] rounded-2xl bg-white p-4 text-slate-950 shadow-2xl sm:max-w-2xl sm:rounded-3xl sm:p-7">
+    <motion.div
+      initial={{
+        opacity: 0,
+      }}
+      animate={{
+        opacity: 1,
+      }}
+      exit={{
+        opacity: 0,
+      }}
+      transition={{
+        duration: 0.2,
+      }}
+      className="
+        fixed
+        inset-0
+        z-[100001]
+        flex
+        items-center
+        justify-center
+        overflow-y-auto
+        bg-slate-950/65
+        px-3
+        py-4
+        backdrop-blur-sm
+        sm:px-4
+        sm:py-6
+      "
+      onMouseDown={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          !actionLock.current &&
+          !busy
+        ) {
+          handleClose();
+        }
+      }}
+    >
+      <motion.div
+        initial={{
+          opacity: 0,
+          y: 18,
+          scale: 0.98,
+        }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          scale: 1,
+        }}
+        exit={{
+          opacity: 0,
+          y: 10,
+          scale: 0.98,
+        }}
+        transition={{
+          duration: 0.28,
+          ease: smoothEase,
+        }}
+        role="dialog"
+        aria-modal="true"
+        aria-busy={busy}
+        aria-label={`Use ${template.name}`}
+        className="
+          w-full
+          max-w-[420px]
+          rounded-2xl
+          bg-white
+          p-4
+          text-slate-950
+          shadow-2xl
+          sm:max-w-2xl
+          sm:rounded-3xl
+          sm:p-7
+        "
+      >
+        {/* =========================================
+            POPUP HEADER
+        ========================================= */}
+
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 sm:text-xs sm:tracking-[0.25em]">
+            <p
+              className="
+                text-[10px]
+                font-black
+                uppercase
+                tracking-[0.2em]
+                text-slate-400
+                sm:text-xs
+                sm:tracking-[0.25em]
+              "
+            >
               Selected Template
             </p>
 
-            <h2 className="mt-1 text-xl font-black leading-tight sm:mt-2 sm:text-3xl">
+            <h2
+              className="
+                mt-1
+                text-xl
+                font-black
+                leading-tight
+                sm:mt-2
+                sm:text-3xl
+              "
+            >
               {template.name}
             </h2>
 
-            <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm sm:leading-6">
-              Upload your old CV to prepare the new CV faster, or start with the
-              selected professional template.
+            <p
+              className="
+                mt-2
+                text-xs
+                leading-5
+                text-slate-500
+                sm:text-sm
+                sm:leading-6
+              "
+            >
+              Upload your old CV to prepare the new CV faster,
+              or start with the selected professional template.
             </p>
           </div>
 
+          {/* CLOSE BUTTON */}
+
           <button
             type="button"
-            onClick={onClose}
-            disabled={uploading}
+            onClick={handleClose}
+            disabled={busy}
             aria-label="Close template selection"
-            className="shrink-0 rounded-full border border-slate-200 px-3 py-1.5 text-sm font-black text-slate-500 hover:bg-slate-50 sm:px-4 sm:py-2"
+            className="
+              shrink-0
+              cursor-pointer
+              rounded-full
+              border
+              border-slate-200
+              px-3
+              py-1.5
+              text-sm
+              font-black
+              text-slate-500
+              transition
+              hover:bg-slate-50
+              disabled:cursor-not-allowed
+              disabled:opacity-40
+              sm:px-4
+              sm:py-2
+            "
           >
             ×
           </button>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+        {/* =========================================
+            TEMPLATE OPTIONS
+        ========================================= */}
+
+        <div
+          className="
+            mt-5
+            grid
+            gap-3
+            sm:mt-8
+            sm:grid-cols-2
+            sm:gap-4
+          "
+        >
+          {/* =========================================
+              UPLOAD OLD CV
+          ========================================= */}
+
+          <div
+            className="
+              rounded-2xl
+              border
+              border-slate-200
+              bg-slate-50
+              p-4
+              sm:p-5
+            "
+          >
             <h3 className="text-lg font-black sm:text-xl">
               Yes, I have old CV
             </h3>
 
-            <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm sm:leading-6">
-              Upload PDF, DOC, DOCX or TXT. Your details will be extracted and
-              prepared inside the selected template.
+            <p
+              className="
+                mt-2
+                text-xs
+                leading-5
+                text-slate-500
+                sm:text-sm
+                sm:leading-6
+              "
+            >
+              Upload PDF, DOC, DOCX or TXT. Your details will be
+              extracted and prepared inside the selected template.
             </p>
 
-            <label className="mt-4 block cursor-pointer rounded-full bg-slate-900 px-4 py-3 text-center text-[11px] font-black uppercase tracking-widest text-white transition hover:bg-slate-700 sm:mt-5 sm:px-5 sm:text-xs">
-              {uploading ? "Reading CV..." : "Upload Old CV"}
+            {/* HIDDEN FILE INPUT */}
 
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx,.txt"
-                onChange={handleOldCVUpload}
-                disabled={uploading}
-                className="hidden"
-              />
-            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.txt"
+              onChange={handleOldCVUpload}
+              disabled={busy}
+              className="hidden"
+            />
+
+            {/* PROTECTED UPLOAD BUTTON */}
+
+            <button
+              type="button"
+              onClick={handleFilePicker}
+              disabled={busy}
+              aria-busy={uploading}
+              className="
+                mt-4
+                flex
+                w-full
+                select-none
+                touch-manipulation
+                cursor-pointer
+                items-center
+                justify-center
+                gap-2
+                rounded-full
+                bg-slate-900
+                px-4
+                py-3
+                text-center
+                text-[11px]
+                font-black
+                uppercase
+                tracking-widest
+                text-white
+                transition-all
+                duration-200
+                enabled:hover:bg-slate-700
+                enabled:active:scale-[0.98]
+                disabled:cursor-not-allowed
+                disabled:opacity-60
+                sm:mt-5
+                sm:px-5
+                sm:text-xs
+              "
+            >
+              {uploading && (
+                <span
+                  aria-hidden="true"
+                  className="
+                    h-4
+                    w-4
+                    shrink-0
+                    animate-spin
+                    rounded-full
+                    border-2
+                    border-white/30
+                    border-t-white
+                  "
+                />
+              )}
+
+              {uploading
+                ? "Reading CV..."
+                : "Upload Old CV"}
+            </button>
+
+            {/* SELECTED FILE NAME */}
 
             {uploadedFileName && (
-              <p className="mt-3 break-words text-[11px] font-semibold text-slate-500 sm:text-xs">
-                Uploaded: {uploadedFileName}
+              <p
+                aria-live="polite"
+                className="
+                  mt-3
+                  break-words
+                  text-[11px]
+                  font-semibold
+                  text-slate-500
+                  sm:text-xs
+                "
+              >
+                {uploading ? "Reading" : "Uploaded"}:{" "}
+                {uploadedFileName}
               </p>
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+          {/* =========================================
+              START EMPTY TEMPLATE
+          ========================================= */}
+
+          <div
+            className="
+              rounded-2xl
+              border
+              border-slate-200
+              bg-white
+              p-4
+              sm:p-5
+            "
+          >
             <h3 className="text-lg font-black sm:text-xl">
               No, start empty
             </h3>
 
-            <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm sm:leading-6">
-              Open the selected CV template with an empty form and fill your
-              details manually.
+            <p
+              className="
+                mt-2
+                text-xs
+                leading-5
+                text-slate-500
+                sm:text-sm
+                sm:leading-6
+              "
+            >
+              Open the selected CV template with an empty form
+              and fill your details manually.
             </p>
+
+            {/* PROTECTED OPEN TEMPLATE BUTTON */}
 
             <button
               type="button"
               onClick={goEmptyCreate}
-              disabled={uploading}
-              className="mt-4 w-full rounded-full border border-slate-200 bg-white px-4 py-3 text-[11px] font-black uppercase tracking-widest text-slate-950 transition hover:bg-slate-50 sm:mt-5 sm:px-5 sm:text-xs"
+              disabled={busy}
+              aria-busy={opening}
+              className="
+                mt-4
+                flex
+                w-full
+                select-none
+                touch-manipulation
+                cursor-pointer
+                items-center
+                justify-center
+                gap-2
+                rounded-full
+                border
+                border-slate-200
+                bg-white
+                px-4
+                py-3
+                text-[11px]
+                font-black
+                uppercase
+                tracking-widest
+                text-slate-950
+                transition-all
+                duration-200
+                enabled:hover:bg-slate-50
+                enabled:active:scale-[0.98]
+                disabled:cursor-not-allowed
+                disabled:opacity-60
+                sm:mt-5
+                sm:px-5
+                sm:text-xs
+              "
             >
-              Open Template
+              {opening && (
+                <span
+                  aria-hidden="true"
+                  className="
+                    h-4
+                    w-4
+                    shrink-0
+                    animate-spin
+                    rounded-full
+                    border-2
+                    border-slate-300
+                    border-t-slate-900
+                  "
+                />
+              )}
+
+              {opening
+                ? "Opening..."
+                : "Open Template"}
             </button>
           </div>
         </div>

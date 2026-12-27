@@ -1,3 +1,4 @@
+export const MAX_BYTES = 3_000_000;
 // PDF and Word exports use a Blob URL. No window.open(), location changes,
 // form submission, or navigation to the generated document.
 export function paginateContent(totalHeight, pageHeight, ranges = [], padding = 0) {
@@ -34,6 +35,7 @@ export function triggerDownload(blob, filename) {
     throw new Error("The generated file is empty. Please try again.");
   }
 
+  if (blob.size > MAX_BYTES) throw new Error("File exceeds 3 MB. Reduce the photo or shorten the CV.");
   const safeName = String(filename || "QORLIQ-CV.pdf").replace(/[\\/\u0000-\u001f]/g, "_");
   const blobUrl = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

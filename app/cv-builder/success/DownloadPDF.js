@@ -24,15 +24,15 @@ import {
   useReducedMotion,
 } from "motion/react";
 
-/* =========================================================
+/* =========================================
    DOWNLOAD CONTEXT
-========================================================= */
+========================================= */
 
 const DownloadContext = createContext(null);
 
-/* =========================================================
-   API FORMAT MAPPING
-========================================================= */
+/* =========================================
+   API DOWNLOAD FORMATS
+========================================= */
 
 const DOWNLOAD_FORMATS = {
   pdf: "PDF",
@@ -42,9 +42,9 @@ const DOWNLOAD_FORMATS = {
   jpg: "JPEG",
 };
 
-/* =========================================================
+/* =========================================
    VERIFY USER ACCESS
-========================================================= */
+========================================= */
 
 async function verifyDownloadAccess() {
   const response = await fetch(
@@ -66,8 +66,6 @@ async function verifyDownloadAccess() {
     );
   }
 
-  // Same access verification as Success page.
-
   const active =
     data.hasAccess === true ||
     data.hasActiveSubscription === true ||
@@ -87,14 +85,12 @@ async function verifyDownloadAccess() {
   return true;
 }
 
-/* =========================================================
-   DOWNLOAD API
-========================================================= */
+/* =========================================
+   DOWNLOAD API REQUEST
+========================================= */
 
 async function downloadRequest(method, body) {
   const payload = { ...body };
-
-  // Convert frontend format to backend format.
 
   if (payload.format) {
     const formatKey = String(payload.format)
@@ -122,9 +118,7 @@ async function downloadRequest(method, body) {
     body: JSON.stringify(payload),
   });
 
-  const data = await response
-    .json()
-    .catch(() => ({}));
+  const data = await response.json().catch(() => ({}));
 
   if (
     !response.ok ||
@@ -135,11 +129,9 @@ async function downloadRequest(method, body) {
     const error = new Error(
       data.message ||
         data.error ||
-        (
-          method === "PUT"
-            ? "Unable to authorize download."
-            : "Unable to save download history."
-        )
+        (method === "PUT"
+          ? "Unable to authorize download."
+          : "Unable to save download history.")
     );
 
     error.code = data.code;
@@ -151,9 +143,9 @@ async function downloadRequest(method, body) {
   return data;
 }
 
-/* =========================================================
-   FETCH COMPLETE CV FROM DATABASE
-========================================================= */
+/* =========================================
+   FETCH CV FROM DATABASE
+========================================= */
 
 async function fetchCV(cvId) {
   const response = await fetch(
@@ -165,9 +157,7 @@ async function fetchCV(cvId) {
     }
   );
 
-  const data = await response
-    .json()
-    .catch(() => ({}));
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok || !data.success) {
     throw new Error(
@@ -180,17 +170,15 @@ async function fetchCV(cvId) {
   const cv = data.cv || data.data;
 
   if (!cv) {
-    throw new Error(
-      "CV data not found."
-    );
+    throw new Error("CV data not found.");
   }
 
   return cv;
 }
 
-/* =========================================================
-   NORMALIZE LIST
-========================================================= */
+/* =========================================
+   NORMALIZE CV LISTS
+========================================= */
 
 function normalizeList(value) {
   if (!value) return [];
@@ -213,9 +201,9 @@ function normalizeList(value) {
     .filter(Boolean);
 }
 
-/* =========================================================
-   NORMALIZE CV DATA
-========================================================= */
+/* =========================================
+   NORMALIZE COMPLETE CV DATA
+========================================= */
 
 function normalizeCV(cv) {
   return {
@@ -225,9 +213,7 @@ function normalizeCV(cv) {
       cv.template || "clean-ats",
 
     selectedColor:
-      cv.selectedColor ||
-      cv.color ||
-      "",
+      cv.selectedColor || cv.color || "",
 
     skills:
       normalizeList(cv.skills),
@@ -280,24 +266,18 @@ function normalizeCV(cv) {
   };
 }
 
-/* =========================================================
-   WAIT FOR CV PREVIEW ASSETS
-========================================================= */
+/* =========================================
+   WAIT FOR PREVIEW ASSETS
+========================================= */
 
 async function waitForPreview(element) {
   if (!element) {
-    throw new Error(
-      "CV preview not found."
-    );
+    throw new Error("CV preview not found.");
   }
-
-  /* LOAD FONTS */
 
   if (document.fonts?.ready) {
     await document.fonts.ready.catch(() => {});
   }
-
-  /* LOAD IMAGES */
 
   const images = Array.from(
     element.querySelectorAll("img")
@@ -308,6 +288,7 @@ async function waitForPreview(element) {
       if (typeof img.decode === "function") {
         return Promise.race([
           img.decode().catch(() => {}),
+
           new Promise((resolve) =>
             setTimeout(resolve, 5000)
           ),
@@ -322,38 +303,19 @@ async function waitForPreview(element) {
         const finish = () => {
           clearTimeout(timer);
 
-          img.removeEventListener(
-            "load",
-            finish
-          );
-
-          img.removeEventListener(
-            "error",
-            finish
-          );
+          img.removeEventListener("load", finish);
+          img.removeEventListener("error", finish);
 
           resolve();
         };
 
-        const timer = setTimeout(
-          finish,
-          5000
-        );
+        const timer = setTimeout(finish, 5000);
 
-        img.addEventListener(
-          "load",
-          finish
-        );
-
-        img.addEventListener(
-          "error",
-          finish
-        );
+        img.addEventListener("load", finish);
+        img.addEventListener("error", finish);
       });
     })
   );
-
-  /* WAIT FOR DOM RENDERING */
 
   await new Promise((resolve) => {
     requestAnimationFrame(() => {
@@ -362,16 +324,9 @@ async function waitForPreview(element) {
   });
 }
 
-/* =========================================================
+/* =========================================
    DOWNLOAD PROVIDER
-
-   Supports:
-   - Success page
-   - My CVs dashboard
-   - Multiple saved CVs
-   - PDF downloads
-   - MS Word downloads
-========================================================= */
+========================================= */
 
 export function DownloadProvider({
   cv,
@@ -381,23 +336,16 @@ export function DownloadProvider({
   children,
 }) {
   const lock = useRef(false);
-
   const mounted = useRef(true);
-
   const hiddenPreviewRef = useRef(null);
 
-  const [operation, setOperation] =
-    useState(null);
+  const [operation, setOperation] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [exportCV, setExportCV] = useState(null);
 
-  const [notice, setNotice] =
-    useState(null);
-
-  const [exportCV, setExportCV] =
-    useState(null);
-
-  /* =======================================================
+  /* =========================================
      COMPONENT LIFECYCLE
-  ======================================================= */
+  ========================================= */
 
   useEffect(() => {
     mounted.current = true;
@@ -407,44 +355,54 @@ export function DownloadProvider({
     };
   }, []);
 
-  /* =======================================================
+  /* =========================================
      DISMISS NOTIFICATION
-  ======================================================= */
+  ========================================= */
 
   const dismissNotice = useCallback(() => {
     setNotice(null);
   }, []);
 
-  /* =======================================================
+  /* =========================================
      MAIN DOWNLOAD FUNCTION
-  ======================================================= */
+  ========================================= */
 
-  const download = async (
-    format,
-    requestedCVId
-  ) => {
+  const download = async (format, requestedCVId) => {
     if (lock.current) return;
 
     lock.current = true;
 
     let started = false;
-
     let currentCVId = null;
+    let selectedCV = null;
 
-    const label =
-      format === "pdf"
-        ? "PDF"
-        : "Word";
+    const label = format === "pdf" ? "PDF" : "Word";
 
-    const notify = (message, tone) => {
+    /* =========================================
+       NOTIFICATION WITH CV ID AND TEMPLATE
+    ========================================= */
+
+    const notify = (message, tone, code) => {
       if (mounted.current) {
         setNotice({
           id: Date.now(),
+
+          code,
+
+          cvId: currentCVId,
+
+          template: selectedCV?.template || "",
+
           message,
+
           tone,
         });
       }
     };
+
+    /* =========================================
+       DOWNLOAD PROGRESS
+    ========================================= */
 
     const stage = (phase) => {
       if (mounted.current) {
@@ -457,25 +415,21 @@ export function DownloadProvider({
     };
 
     try {
-      /* ===================================================
+      /* =========================================
          VALIDATE DOWNLOAD FORMAT
-      =================================================== */
+      ========================================= */
 
-      if (
-        format !== "pdf" &&
-        format !== "word"
-      ) {
+      if (format !== "pdf" && format !== "word") {
         throw new Error(
           "Unsupported download format."
         );
       }
 
-      const apiFormat =
-        DOWNLOAD_FORMATS[format];
+      const apiFormat = DOWNLOAD_FORMATS[format];
 
-      /* ===================================================
-         CHECK INTERNET CONNECTION
-      =================================================== */
+      /* =========================================
+         INTERNET CONNECTION
+      ========================================= */
 
       if (navigator.onLine === false) {
         throw new Error(
@@ -483,17 +437,15 @@ export function DownloadProvider({
         );
       }
 
-      /* ===================================================
-         RESOLVE CV ID
-      =================================================== */
+      /* =========================================
+         GET CURRENT CV ID
+      ========================================= */
 
-      const providerCVId =
-        cv?._id || cv?.id;
+      const providerCVId = cv?._id || cv?.id;
 
-      const queryCVId =
-        new URLSearchParams(
-          window.location.search
-        ).get("cvId");
+      const queryCVId = new URLSearchParams(
+        window.location.search
+      ).get("cvId");
 
       currentCVId = String(
         requestedCVId ||
@@ -502,65 +454,43 @@ export function DownloadProvider({
           ""
       );
 
-      if (
-        !/^[a-fA-F0-9]{24}$/.test(
-          currentCVId
-        )
-      ) {
+      if (!/^[a-fA-F0-9]{24}$/.test(currentCVId)) {
         throw new Error(
           "CV ID missing or invalid. Please reload your CV."
         );
       }
 
-      /* ===================================================
-         VERIFY SUBSCRIPTION
-      =================================================== */
+      /* =========================================
+         VERIFY USER SUBSCRIPTION
+      ========================================= */
 
       stage("authorizing");
 
       const useExistingPreview =
         Boolean(cvRef?.current) &&
         Boolean(cv) &&
-        String(
-          providerCVId || queryCVId
-        ) === currentCVId;
+        String(providerCVId || queryCVId) === currentCVId;
 
-      /*
-        Success page already verifies access.
-
-        My CVs dashboard verifies access
-        before preparing the document.
-      */
-
-      if (
-        !useExistingPreview ||
-        hasAccess !== true
-      ) {
+      if (!useExistingPreview || hasAccess !== true) {
         await verifyDownloadAccess();
       }
 
-      /* ===================================================
+      /* =========================================
          PREPARE CV DATA
-      =================================================== */
+      ========================================= */
 
       stage("preparing");
-
-      let selectedCV;
 
       let previewElement = null;
 
       if (useExistingPreview) {
-        /* ===============================================
-           SUCCESS PAGE
-        =============================================== */
+        // Success page
 
         selectedCV = cv;
-
         previewElement = cvRef.current;
+
       } else {
-        /* ===============================================
-           MY CVS DASHBOARD
-        =============================================== */
+        // My CVs dashboard
 
         if (
           format === "pdf" &&
@@ -571,40 +501,28 @@ export function DownloadProvider({
           );
         }
 
-        const fetchedCV = await fetchCV(
-          currentCVId
-        );
+        const fetchedCV = await fetchCV(currentCVId);
 
-        selectedCV = normalizeCV(
-          fetchedCV
-        );
+        selectedCV = normalizeCV(fetchedCV);
 
-        if (
-          typeof renderPreview === "function"
-        ) {
+        if (typeof renderPreview === "function") {
           if (!mounted.current) {
             throw new Error(
               "Download page is no longer available."
             );
           }
 
-          /*
-            Render the original CV template
-            outside the visible workspace.
-          */
-
           flushSync(() => {
             setExportCV(selectedCV);
           });
 
-          previewElement =
-            hiddenPreviewRef.current;
+          previewElement = hiddenPreviewRef.current;
         }
       }
 
-      /* ===================================================
+      /* =========================================
          VALIDATE CV DATA
-      =================================================== */
+      ========================================= */
 
       if (!selectedCV) {
         throw new Error(
@@ -612,32 +530,25 @@ export function DownloadProvider({
         );
       }
 
-      /* ===================================================
-         WAIT FOR ORIGINAL CV PREVIEW
-      =================================================== */
+      /* =========================================
+         WAIT FOR CV PREVIEW
+      ========================================= */
 
       if (previewElement) {
-        await waitForPreview(
-          previewElement
-        );
+        await waitForPreview(previewElement);
       }
 
-      if (
-        format === "pdf" &&
-        !previewElement
-      ) {
+      if (format === "pdf" && !previewElement) {
         throw new Error(
           "CV preview could not be prepared."
         );
       }
 
-      /* ===================================================
-         IMPORT EXISTING DOWNLOAD ENGINE
-      =================================================== */
+      /* =========================================
+         LOAD EXPORT ENGINE
+      ========================================= */
 
-      const engine = await import(
-        "./cvExport"
-      );
+      const engine = await import("./cvExport");
 
       const generate =
         format === "pdf"
@@ -650,25 +561,15 @@ export function DownloadProvider({
         );
       }
 
-      /* ===================================================
-         CHECK COMPONENT IS STILL AVAILABLE
-      =================================================== */
-
       if (!mounted.current) {
         throw new Error(
           "Download page is no longer available."
         );
       }
 
-      /* ===================================================
+      /* =========================================
          AUTHORIZE DOWNLOAD
-
-         Backend format:
-         PDF  -> PDF
-         Word -> DOCX
-
-         Server-side download limit is preserved.
-      =================================================== */
+      ========================================= */
 
       stage("authorizing");
 
@@ -677,9 +578,9 @@ export function DownloadProvider({
         format: apiFormat,
       });
 
-      /* ===================================================
-         GENERATE FILE
-      =================================================== */
+      /* =========================================
+         GENERATE PDF OR WORD
+      ========================================= */
 
       stage("generating");
 
@@ -696,12 +597,9 @@ export function DownloadProvider({
 
       started = true;
 
-      /* ===================================================
+      /* =========================================
          SAVE DOWNLOAD HISTORY
-
-         Backend accepts PDF, DOCX or JPEG.
-         Never send "word" as the API format.
-      =================================================== */
+      ========================================= */
 
       stage("history");
 
@@ -711,35 +609,42 @@ export function DownloadProvider({
         fileSize: result.fileSize,
       });
 
-      /* ===================================================
+      /* =========================================
          SUCCESS NOTIFICATION
-      =================================================== */
+      ========================================= */
 
       notify(
         `${label} download started.`,
         "success"
       );
+
     } catch (error) {
-      /* ===================================================
-         ERROR NOTIFICATION
-      =================================================== */
+      /* =========================================
+         DOWNLOAD ERROR HANDLING
+      ========================================= */
 
       if (started) {
         notify(
           `${label} download started, but history could not be saved. ${
-            error.message ||
-            "Please try again later."
+            error.message || "Please try again later."
           }`,
           "warning"
         );
+
       } else if (
         error.code === "DOWNLOAD_LIMIT_REACHED"
       ) {
+        /* =========================================
+           PRESERVE CV ID FOR PRICING REDIRECT
+        ========================================= */
+
         notify(
           error.message ||
             "You have reached your download limit.",
-          "warning"
+          "warning",
+          error.code
         );
+
       } else {
         notify(
           error.message ||
@@ -747,10 +652,11 @@ export function DownloadProvider({
           "error"
         );
       }
+
     } finally {
-      /* ===================================================
+      /* =========================================
          CLEANUP
-      =================================================== */
+      ========================================= */
 
       lock.current = false;
 
@@ -761,10 +667,6 @@ export function DownloadProvider({
     }
   };
 
-  /* =======================================================
-     PROVIDER UI
-  ======================================================= */
-
   return (
     <DownloadContext.Provider
       value={{
@@ -774,12 +676,7 @@ export function DownloadProvider({
     >
       {children}
 
-      {/* ===============================================
-          OFF-SCREEN ORIGINAL CV PREVIEW
-
-          Used by My CVs dashboard.
-          Does not affect visible page layout.
-      =============================================== */}
+      {/* OFF-SCREEN CV PREVIEW */}
 
       {exportCV &&
         typeof renderPreview === "function" &&
@@ -817,9 +714,7 @@ export function DownloadProvider({
           document.body
         )}
 
-      {/* ===============================================
-          PROFESSIONAL DOWNLOAD NOTIFICATION
-      =============================================== */}
+      {/* DOWNLOAD NOTIFICATION */}
 
       <DownloadNotification
         notice={notice}
@@ -829,9 +724,9 @@ export function DownloadProvider({
   );
 }
 
-/* =========================================================
-   REUSABLE DOWNLOAD BUTTON
-========================================================= */
+/* =========================================
+   DOWNLOAD BUTTON
+========================================= */
 
 function DownloadButton({
   format,
@@ -842,12 +737,9 @@ function DownloadButton({
   title,
   ...props
 }) {
-  const reduceMotion =
-    useReducedMotion();
+  const reduceMotion = useReducedMotion();
 
-  const context = useContext(
-    DownloadContext
-  );
+  const context = useContext(DownloadContext);
 
   if (!context) {
     throw new Error(
@@ -855,35 +747,20 @@ function DownloadButton({
     );
   }
 
-  const {
-    operation,
-    download,
-  } = context;
+  const { operation, download } = context;
 
-  const busy =
-    Boolean(operation);
+  const busy = Boolean(operation);
 
   const active =
     operation?.format === format &&
     (
       !cvId ||
-      String(operation?.cvId) ===
-        String(cvId)
+      String(operation?.cvId) === String(cvId)
     );
 
-  const Icon =
-    format === "pdf"
-      ? FileDown
-      : FileText;
+  const Icon = format === "pdf" ? FileDown : FileText;
 
-  const label =
-    format === "pdf"
-      ? "PDF"
-      : "MS Word";
-
-  /* =======================================================
-     BUTTON STATUS TEXT
-  ======================================================= */
+  const label = format === "pdf" ? "PDF" : "MS Word";
 
   const text = !active
     ? `Download ${label}`
@@ -895,40 +772,26 @@ function DownloadButton({
           ? "Saving history..."
           : `Preparing ${label}...`;
 
-  /* =======================================================
-     DEFAULT SUCCESS PAGE DESIGN
-  ======================================================= */
-
   const defaultClassName = `
     inline-flex
     min-h-12
     min-w-0
     flex-1
-
     cursor-pointer
-
     items-center
     justify-center
-
     gap-2
-
     rounded-xl
-
     px-3
     py-3
-
     text-[12px]
     font-semibold
-
     transition-colors
-
     focus-visible:outline-2
     focus-visible:outline-offset-2
     focus-visible:outline-accent
-
     disabled:cursor-not-allowed
     disabled:opacity-60
-
     md:w-auto
     md:flex-none
     md:px-4
@@ -938,76 +801,47 @@ function DownloadButton({
         ? `
           bg-[#07183F]
           text-white
-
           dark:bg-accent
           dark:text-[#07183F]
         `
         : `
           border
           border-border-strong
-
           bg-background
-
           text-text-primary
-
           hover:border-accent
         `
     }
   `;
 
-  /* =======================================================
-     BUTTON UI
-  ======================================================= */
-
   return (
     <motion.button
       {...props}
-
       type="button"
-
       title={title || text}
-
-      onClick={() =>
-        download(format, cvId)
-      }
-
+      onClick={() => download(format, cvId)}
       disabled={busy || disabled}
-
       aria-busy={active}
-
       whileHover={
-        reduceMotion ||
-        busy ||
-        disabled
+        reduceMotion || busy || disabled
           ? undefined
           : { y: -2 }
       }
-
       whileTap={
-        reduceMotion ||
-        busy ||
-        disabled
+        reduceMotion || busy || disabled
           ? undefined
           : { scale: 0.985 }
       }
-
       transition={{
         duration: 0.18,
       }}
-
-      className={
-        className ||
-        defaultClassName
-      }
+      className={className || defaultClassName}
     >
       {active ? (
         <>
           <LoaderCircle
             size={17}
-            className="
-              shrink-0
-              animate-spin
-            "
+            className="shrink-0 animate-spin"
             aria-hidden="true"
           />
 
@@ -1015,8 +849,10 @@ function DownloadButton({
             {text}
           </span>
         </>
+
       ) : children ? (
         children
+
       ) : (
         <>
           <Icon
@@ -1034,9 +870,9 @@ function DownloadButton({
   );
 }
 
-/* =========================================================
-   PDF DOWNLOAD BUTTON
-========================================================= */
+/* =========================================
+   PDF DOWNLOAD EXPORT
+========================================= */
 
 export default function DownloadPDF(props) {
   return (
@@ -1047,9 +883,9 @@ export default function DownloadPDF(props) {
   );
 }
 
-/* =========================================================
-   MS WORD DOWNLOAD BUTTON
-========================================================= */
+/* =========================================
+   WORD DOWNLOAD EXPORT
+========================================= */
 
 export function DownloadWord(props) {
   return (

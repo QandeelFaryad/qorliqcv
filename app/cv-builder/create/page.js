@@ -149,6 +149,76 @@ const emptyForm = {
   certifications: [],
 };
 
+// Map extracted fields explicitly. Keep the selected template, colour and editor settings.
+function mapImportedCV(data) {
+  if (!data || typeof data !== "object") return {};
+  const text = v => typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
+  const list = v => Array.isArray(v) ? v : [];
+  const rich = v => text(v).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>");
+  const result = {};
+  for (const key of ["fullName","jobTitle","email","phone","location","linkedIn","github",
+    "website","portfolio","references","experience","education","projects"]) result[key]=text(data[key]);
+  result.summary=rich(data.summary);
+  for (const key of ["strengths","achievements","hobbies","certifications"]) {
+    result[key]=list(data[key] ?? (key==="hobbies" ? data.interests : [])).map(text).filter(Boolean);
+  }
+  for (const [key,levelKey] of [["skills","skillLevels"],["languages","languageLevels"]]) {
+    result[key]=[];
+    result[levelKey]=[];
+    list(data[key]).forEach((item,i)=>{
+      const label=text(item?.name || item?.skill || item?.language || item);
+      if (!label) return;
+      result[key].push(label);
+      result[levelKey].push(text(data[levelKey]?.[i] || item?.level));
+    });
+  }
+  function rows(key, shape) {
+    return list(data[key]).filter(v=>v && typeof v==="object").map(item=>{
+      const out={...shape};
+      for (const field of Object.keys(shape)) {
+        if(field==="current") out.current=item.current===true || /^(present|current|ongoing|now)$/i.test(text(item.endDate));
+        else if (field==="technologies" && Array.isArray(item[field])) out[field]=item[field].map(text).filter(Boolean).join(", ");
+        else out[field]=text(item[field]);
+      }
+      if (key==="experiences") {
+        out.description=rich(out.description || item.responsibilities);
+        if(out.current) out.endDate="";
+      }
+      return out;
+    }).filter(row=>Object.values(row).some(Boolean));
+  }
+  result.experiences=rows("experiences",emptyExperience);
+  result.educations=rows("educations",emptyEducation);
+  result.projectsList=rows("projectsList",emptyProject);
+  result.certificationsList=rows("certificationsList",emptyCertification);
+  result.additionalSections=rows("additionalSections",emptyAdditionalSection);
+  if(!result.experiences.length) result.experiences=[{...emptyExperience,description:rich(result.experience)}];
+  if(!result.educations.length) result.educations=[{...emptyEducation,description:result.education}];
+  if(!result.projectsList.length && result.projects) result.projectsList=[{...emptyProject,description:result.projects}];
+  if(!result.certificationsList.length) result.certificationsList=result.certifications.map(name=>({...emptyCertification,name}));
+  return result;
+}
+
+const importedPersonalLabels = {
+  fatherName: "Father’s name",
+  dateOfBirth: "Date of birth",
+  cnic: "CNIC",
+  gender: "Gender",
+  nationality: "Nationality",
+  religion: "Religion",
+  maritalStatus: "Marital status",
+};
+
+function reviewPersonalFields(data) {
+  const fields = {};
+  for (const key of Object.keys(importedPersonalLabels)) {
+    const v = data?.personalDetails?.[key] || data?.[key];
+    if (typeof v === "string" && v.trim()) fields[key] = v.trim();
+  }
+  return fields;
+}
+
 const steps = [
   {
     title: "Personal Details",
@@ -786,6 +856,7 @@ useEffect(() => {
 }, []);
 
   const [form, setForm] = useState(emptyForm);
+  const [importedPersonal, setImportedPersonal] = useState({});
   const [currentStep, setCurrentStep] = useState(0);
   const [mobileMode, setMobileMode] = useState("edit");
 
@@ -855,6 +926,7 @@ useEffect(() => {
     const editId = searchParams.get("edit");
     const hasOldCV = searchParams.get("oldcv") === "yes";
 
+    setImportedPersonal({});
     if (editId) {
       setIsEditMode(true);
       setCvId(editId);
@@ -873,6 +945,7 @@ useEffect(() => {
       if (oldCV) {
         try {
           oldCVData = JSON.parse(oldCV);
+          setImportedPersonal(reviewPersonalFields(oldCVData));
         } catch (error) {
           console.error("Unable to parse old CV data:", error);
         }
@@ -888,43 +961,8 @@ useEffect(() => {
         templateConfig[template]?.accent ||
         prev.selectedColor,
 
-      fullName: oldCVData?.fullName || prev.fullName,
-      jobTitle: oldCVData?.jobTitle || prev.jobTitle,
-      email: oldCVData?.email || prev.email,
-      phone: oldCVData?.phone || prev.phone,
-      location: oldCVData?.location || prev.location,
-      summary: oldCVData?.summary || prev.summary,
+      ...mapImportedCV(oldCVData),
 
-      experience: oldCVData?.experience || prev.experience,
-      education: oldCVData?.education || prev.education,
-
-      skills: Array.isArray(oldCVData?.skills) ? oldCVData.skills : prev.skills,
-      languages: Array.isArray(oldCVData?.languages)
-        ? oldCVData.languages
-        : prev.languages,
-      certifications: Array.isArray(oldCVData?.certifications)
-        ? oldCVData.certifications
-        : prev.certifications,
-
-      experiences: oldCVData?.experience
-        ? [
-          {
-            ...emptyExperience,
-            jobTitle: oldCVData?.jobTitle || "",
-            location: oldCVData?.location || "",
-            description: oldCVData.experience,
-          },
-        ]
-        : prev.experiences,
-
-      educations: oldCVData?.education
-        ? [
-          {
-            ...emptyEducation,
-            description: oldCVData.education,
-          },
-        ]
-        : prev.educations,
     }));
   }, [searchParams]);
 
@@ -1317,6 +1355,7 @@ useEffect(() => {
   };
 
   const clearForm = () => {
+    setImportedPersonal({});
     const resetTemplate = searchParams.get("template") || "clean-ats";
     const safeTemplate = templateConfig[resetTemplate] ? resetTemplate : "clean-ats";
 
@@ -1457,6 +1496,8 @@ useEffect(() => {
               {/* Yahan aapke existing steps same rahenge */}
               {currentStep === 0 && (
                 <BasicInfoStep
+                  importedPersonal={importedPersonal}
+                  setImportedPersonal={setImportedPersonal}
                   form={form}
                   updateField={updateField}
                   cvTemplates={cvTemplates}
@@ -1763,6 +1804,8 @@ function PureSummaryStep({ form, updateField }) {
   );
 }
 function BasicInfoStep({
+  importedPersonal,
+  setImportedPersonal,
   form,
   updateField,
   cvTemplates,
@@ -1864,6 +1907,54 @@ function BasicInfoStep({
           onChange={(value) => updateField("portfolio", value)}
           placeholder="https://portfolio.com"
         />
+
+        {Object.keys(importedPersonal).length > 0 && (
+          <details className="rounded-2xl border border-border p-4 md:col-span-2">
+            <summary className="cursor-pointer text-sm font-semibold text-text-primary">
+              Review imported personal details
+            </summary>
+            <p className="mt-2 text-sm text-text-secondary">
+              These values are for review only. Add a field to your CV only if you want
+              it saved and shown in Additional Sections. Avoid sharing ID numbers.
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {Object.entries(importedPersonal).map(([key, value]) => {
+                const label = importedPersonalLabels[key];
+                const included = form.additionalSections.some(
+                  section => section.title === label
+                );
+                return (
+                  <div key={key}>
+                    <Input
+                      label={label}
+                      type={key === "cnic" ? "password" : "text"}
+                      value={value}
+                      disabled={included}
+                      onChange={next => setImportedPersonal(prev => ({...prev, [key]: next}))}
+                    />
+                    {key !== "cnic" && (
+                      <button
+                        type="button"
+                        disabled={included || !value.trim()}
+                        className="mt-2 text-xs font-medium text-accent disabled:text-text-secondary"
+                        onClick={() => {
+                          if (!included && value.trim()) {
+                            updateField("additionalSections", [
+                              ...form.additionalSections,
+                              {title: label, description: value.trim()},
+                            ]);
+                          }
+                        }}
+                      >
+                        {included ? "Edit in Additional Sections" : "Add to CV"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        )}
 
         <div className="md:col-span-2">
           <label className="mb-2 block text-[13px] font-medium text-text-primary">
@@ -2103,10 +2194,14 @@ function SkillsStep({
                 <p className="text-sm font-bold text-text-primary/80">{item}</p>
 
                 <select
-                  value={form.skillLevels?.[index] || "Excellent"}
+                  value={form.skillLevels?.[index] || ""}
                   onChange={(e) => updateSkillLevel(index, e.target.value)}
                   className="h-10 rounded-xl border border-border bg-background-soft px-3 text-xs font-bold text-text-primary outline-none focus:border-accent"
                 >
+                  <option value="">Select level</option>
+                  {form.skillLevels?.[index] && !levelOptions.includes(form.skillLevels[index]) && (
+                    <option value={form.skillLevels[index]}>{form.skillLevels[index]}</option>
+                  )}
                   {levelOptions.map((level) => (
                     <option key={level}>{level}</option>
                   ))}
@@ -2176,10 +2271,14 @@ function SkillsStep({
                 <p className="text-sm font-bold text-text-primary/80">{item}</p>
 
                 <select
-                  value={form.languageLevels?.[index] || "Fluent"}
+                  value={form.languageLevels?.[index] || ""}
                   onChange={(e) => updateLanguageLevel(index, e.target.value)}
                   className="h-10 rounded-xl border border-border bg-background-soft px-3 text-xs font-bold text-text-primary outline-none focus:border-accent"
                 >
+                  <option value="">Select level</option>
+                  {form.languageLevels?.[index] && !proficiencyOptions.includes(form.languageLevels[index]) && (
+                    <option value={form.languageLevels[index]}>{form.languageLevels[index]}</option>
+                  )}
                   {proficiencyOptions.map((level) => (
                     <option key={level}>{level}</option>
                   ))}

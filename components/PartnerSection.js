@@ -1,84 +1,134 @@
 "use client";
 
-import Image from "next/image";
+import {
+  FaGoogle,
+  FaMeta,
+  FaMicrosoft,
+  FaAmazon,
+  FaApple,
+  FaSpotify,
+  FaAirbnb,
+} from "react-icons/fa6";
+
+import { SiNetflix } from "react-icons/si";
 
 /* =========================================================
-   PARTNER LOGOS
+   LEADING COMPANIES
 ========================================================= */
 
-const partners = [
+const companies = [
   {
-    name: "Microsoft Azure",
-    image: "/partner/azure.png",
+    name: "Google",
+    icon: FaGoogle,
+    color: "#4285F4",
   },
   {
-    name: "Infinigate",
-    image: "/partner/infinigate.png",
+    name: "Meta",
+    icon: FaMeta,
+    color: "#0081FB",
   },
   {
     name: "Microsoft",
-    image: "/partner/microsoft.png",
+    icon: FaMicrosoft,
+    color: "#00A4EF",
   },
   {
-    name: "Microsoft 365",
-    image: "/partner/microsoft-365.png",
+    name: "Amazon",
+    icon: FaAmazon,
+    color: "#FF9900",
   },
   {
-    name: "Microsoft Defender",
-    image: "/partner/microsoft-defender.png",
+    name: "Apple",
+    icon: FaApple,
+    color: "#FFFFFF",
+  },
+  {
+    name: "Netflix",
+    icon: SiNetflix,
+    color: "#E50914",
+  },
+  {
+    name: "Spotify",
+    icon: FaSpotify,
+    color: "#1DB954",
+  },
+  {
+    name: "Airbnb",
+    icon: FaAirbnb,
+    color: "#FF5A5F",
   },
 ];
 
 /* =========================================================
-   PARTNER LOGO
+   COMPANY LOGO
 ========================================================= */
 
-function PartnerLogo({ partner }) {
+function CompanyLogo({ company }) {
+  const Icon = company.icon;
+
   return (
     <div
       className="
+        group
         flex
-        h-[76px]
-        w-[190px]
+        h-[70px]
+        w-[170px]
         shrink-0
+        cursor-default
         items-center
         justify-center
-        px-5
-        sm:w-[220px]
-        lg:w-[235px]
+        gap-3
+        px-4
+        transition-all
+        duration-300
+        hover:scale-105
+        sm:w-[200px]
+        lg:w-[220px]
       "
     >
-      <Image
-        src={partner.image}
-        alt={partner.name}
-        width={220}
-        height={76}
-        sizes="(max-width: 640px) 150px, 190px"
+      <Icon
+        aria-hidden="true"
+        style={{ "--brand-color": company.color }}
         className="
-          h-auto
-          max-h-[55px]
-          w-auto
-          max-w-full
-          object-contain
-          opacity-80
-          transition-all
+          shrink-0
+          text-[30px]
+          text-white/70
+          transition-colors
           duration-300
-          hover:scale-105
-          hover:opacity-100
+          group-hover:text-[var(--brand-color)]
+          sm:text-[34px]
+          lg:text-[38px]
         "
       />
+
+      <span
+        className="
+          whitespace-nowrap
+          text-[19px]
+          font-semibold
+          tracking-[-0.04em]
+          text-white/70
+          transition-colors
+          duration-300
+          group-hover:text-white
+          sm:text-[22px]
+          lg:text-[24px]
+        "
+      >
+        {company.name}
+      </span>
     </div>
   );
 }
 
 /* =========================================================
-   PARTNERS SECTION
+   COMPANIES SECTION
 ========================================================= */
 
 export default function PartnerSection() {
   return (
     <section
-      aria-label="Our partners"
+      aria-label="Companies hiring our candidates"
       className="
         relative
         w-full
@@ -86,9 +136,9 @@ export default function PartnerSection() {
         border-y
         border-white/10
         bg-[#07112b]
-        py-5
+        py-6
         text-white
-        sm:py-6
+        sm:py-7
       "
     >
       <div
@@ -98,7 +148,7 @@ export default function PartnerSection() {
           w-full
           max-w-[1440px]
           flex-col
-          gap-6
+          gap-5
           px-5
           sm:px-8
           lg:flex-row
@@ -108,9 +158,7 @@ export default function PartnerSection() {
           xl:px-16
         "
       >
-        {/* ============================================
-            LEFT LABEL
-        ============================================ */}
+        {/* LEFT HEADING */}
 
         <div
           className="
@@ -119,83 +167,81 @@ export default function PartnerSection() {
             flex
             shrink-0
             items-center
+            justify-center
             gap-4
-            lg:w-[160px]
+            text-center
+            lg:w-[250px]
+            lg:justify-start
+            lg:text-left
           "
         >
           <span
             aria-hidden="true"
             className="
-              h-8
+              hidden
+              h-14
               w-[3px]
+              shrink-0
               rounded-full
               bg-accent
+              lg:block
             "
           />
 
-          <div>
-            <p
-              className="
-                text-[10px]
-                font-semibold
-                uppercase
-                tracking-[0.18em]
-                text-white/45
-              "
-            >
-              Trusted
-            </p>
-
-            <h2
-              className="
-                mt-1
-                whitespace-nowrap
-                text-[15px]
-                font-bold
-                tracking-[-0.02em]
-                text-white
-              "
-            >
-              Our Partners
-            </h2>
-          </div>
+          <h2
+            className="
+              text-[19px]
+              font-semibold
+              leading-[1.4]
+              tracking-[-0.03em]
+              text-white
+              sm:text-[22px]
+              lg:text-[20px]
+            "
+          >
+            Our Candidates Get
+            <br />
+            Hired by{" "}
+            <span className="text-accent">
+              Leading Companies
+            </span>
+          </h2>
         </div>
 
-        {/* ============================================
-            RIGHT ANIMATED LOGOS
-        ============================================ */}
+        {/* ANIMATED COMPANY LOGOS */}
 
         <div
           className="
             partner-marquee
             relative
+            w-full
             min-w-0
-            flex-1
             overflow-hidden
+            lg:flex-1
           "
         >
           <div className="partner-marquee-track">
             {/* Original logos */}
 
             <div className="partner-marquee-group">
-              {partners.map((partner) => (
-                <PartnerLogo
-                  key={partner.name}
-                  partner={partner}
+              {companies.map((company) => (
+                <CompanyLogo
+                  key={company.name}
+                  company={company}
                 />
               ))}
             </div>
 
-            {/* Duplicate for seamless looping */}
+            {/* Duplicate for seamless scrolling */}
 
             <div
               aria-hidden="true"
               className="partner-marquee-group"
             >
-              {partners.map((partner) => (
-                <PartnerLogo
-                  key={`duplicate-${partner.name}`}
-                  partner={partner}
+              {companies.map((company) => (
+                <CompanyLogo
+                  key={`duplicate-${company.name}`}
+                  company={company}
                 />
               ))}
             </div>

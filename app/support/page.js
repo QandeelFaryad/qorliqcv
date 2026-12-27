@@ -1,11 +1,36 @@
-import HelpSupportContent from "./HelpSupportContent";
+"use client";
 
-export const metadata = {
-  title: "Help & Support | QORLIQ CV",
-  description:
-    "Get in touch with QORLIQ CV support for billing, accounts, CV editing and downloads. Contact support@qorliqcv.com directly from your email app.",
-};
+import { Suspense, useEffect, useState } from "react";
+import HelpSupportContent from "./HelpSupportContent";
+import Loading from "../loading";
 
 export default function HelpSupportPage() {
-  return <HelpSupportContent />;
+  const [showLoader, setShowLoader] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowLoader(false);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <>
+      {/* GLOBAL QORLIQ ANIMATED LOADER */}
+
+      {showLoader && <Loading />}
+
+      {/* HELP & SUPPORT PAGE CONTENT */}
+
+      <div
+        className={showLoader ? "invisible" : "visible"}
+        inert={showLoader}
+      >
+        <Suspense fallback={<Loading />}>
+          <HelpSupportContent />
+        </Suspense>
+      </div>
+    </>
+  );
 }

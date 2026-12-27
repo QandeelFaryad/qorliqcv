@@ -1,12 +1,33 @@
-import { Suspense } from "react";
-import PricingContent from "./priceContent";
+"use client";
 
-// useSearchParams in PricingContent requires a Suspense boundary for
-// static prerendering with the Next.js App Router. No full-screen loader.
+import { Suspense, useEffect, useState } from "react";
+import PricingContent from "./priceContent";
+import Loading from "../loading";
+
 export default function PricingPage() {
+  const [showLoader, setShowLoader] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowLoader(false);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <Suspense fallback={<main className="min-h-screen bg-background" aria-busy="true" />}>
-      <PricingContent />
-    </Suspense>
+    <>
+      {/* GLOBAL QORLIQ LOADER */}
+
+      {showLoader && <Loading />}
+
+      {/* PRICING PAGE CONTENT */}
+
+      <div hidden={showLoader}>
+        <Suspense fallback={<Loading />}>
+          <PricingContent />
+        </Suspense>
+      </div>
+    </>
   );
 }

@@ -1,24 +1,36 @@
-import { Suspense } from "react";
-import CheckoutContent from "./checkoutContent";
+"use client";
 
-// Next.js requires a boundary for the useSearchParams() call in CheckoutContent
-// during static prerendering. Keep the fallback inside the checkout content area.
+import { Suspense, useEffect, useState } from "react";
+import CheckoutContent from "./checkoutContent";
+import Loading from "../loading";
+
 export default function CheckoutPage() {
+  const [showLoader, setShowLoader] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowLoader(false);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <Suspense
-      fallback={
-        <main className="min-h-screen bg-background px-4 pt-10 text-text-primary">
-          <div className="mx-auto max-w-[1200px]">
-            <div className="h-8 w-60 animate-pulse rounded-xl bg-background-muted" />
-            <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]">
-              <div className="h-64 animate-pulse rounded-2xl border border-border bg-surface" />
-              <div className="h-64 animate-pulse rounded-2xl border border-border bg-surface" />
-            </div>
-          </div>
-        </main>
-      }
-    >
-      <CheckoutContent />
-    </Suspense>
+    <>
+      {/* GLOBAL QORLIQ ANIMATED LOADER */}
+
+      {showLoader && <Loading />}
+
+      {/* CHECKOUT PAGE CONTENT */}
+
+      <div
+        className={showLoader ? "invisible" : "visible"}
+        inert={showLoader}
+      >
+        <Suspense fallback={<Loading />}>
+          <CheckoutContent />
+        </Suspense>
+      </div>
+    </>
   );
 }

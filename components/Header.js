@@ -3,6 +3,7 @@
 import Image from "next/image";
 import HeaderLogo from "./HeaderLogo";
 import Link from "next/link";
+import { flushSync } from "react-dom";
 
 import {
   ArrowUpRight,
@@ -735,6 +736,7 @@ export default function Header() {
 
   const [mounted, setMounted] =
     useState(false);
+    const themeTransitionRef = useRef(false);
 
   const [mobileOpen, setMobileOpen] =
     useState(false);
@@ -764,59 +766,176 @@ export default function Header() {
      THEME INITIALIZATION
   ================================================ */
 
-  useEffect(() => {
+
+useEffect(() => {
+  const root = document.documentElement;
+
+  let initialTheme = "light";
+
+  try {
     const savedTheme = localStorage.getItem(
       "qorliq-theme"
     );
 
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    ).matches;
+    initialTheme =
+      savedTheme === "dark" ? "dark" : "light";
+  } catch {
+    initialTheme = "light";
+  }
 
-    const initialTheme =
-      savedTheme === "dark" ||
-      savedTheme === "light"
-        ? savedTheme
-        : prefersDark
-          ? "dark"
-          : "light";
+  root.classList.toggle(
+    "dark",
+    initialTheme === "dark"
+  );
 
-    document.documentElement.classList.toggle(
-      "dark",
-      initialTheme === "dark"
-    );
+  root.setAttribute(
+    "data-theme",
+    initialTheme
+  );
 
-    document.documentElement.style.colorScheme =
-      initialTheme;
+  root.style.colorScheme = initialTheme;
 
-    setTheme(initialTheme);
+  setTheme(initialTheme);
 
-    setMounted(true);
-  }, []);
+  setMounted(true);
+}, []);
 
   /* ================================================
      THEME TOGGLE
   ================================================ */
 
-  const toggleTheme = () => {
-    const nextTheme =
-      theme === "dark" ? "light" : "dark";
+/* =========================================================
+   PREMIUM CIRCULAR INK THEME TRANSITION
+========================================================= */
 
-    document.documentElement.classList.toggle(
+const toggleTheme = async (event) => {
+  if (themeTransitionRef.current) return;
+
+  const root = document.documentElement;
+
+  const nextTheme = root.classList.contains("dark")
+    ? "light"
+    : "dark";
+
+  /* ================================================
+     GET EXACT BUTTON POSITION
+  ================================================ */
+
+  const button = event.currentTarget;
+
+  const rect = button.getBoundingClientRect();
+
+  const x = rect.left + rect.width / 2;
+
+  const y = rect.top + rect.height / 2;
+
+  /* ================================================
+     CALCULATE FULL SCREEN REVEAL RADIUS
+  ================================================ */
+
+  const radius = Math.ceil(
+    Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    )
+  ) + 2;
+
+  /* ================================================
+     APPLY THEME
+  ================================================ */
+
+  const applyTheme = () => {
+    root.classList.toggle(
       "dark",
       nextTheme === "dark"
     );
 
-    document.documentElement.style.colorScheme =
-      nextTheme;
-
-    localStorage.setItem(
-      "qorliq-theme",
+    root.setAttribute(
+      "data-theme",
       nextTheme
     );
 
-    setTheme(nextTheme);
+    root.style.colorScheme = nextTheme;
+
+    try {
+      localStorage.setItem(
+        "qorliq-theme",
+        nextTheme
+      );
+    } catch {
+      // Theme still works if storage is unavailable.
+    }
+
+    flushSync(() => {
+      setTheme(nextTheme);
+    });
   };
+
+  /* ================================================
+     ACCESSIBILITY & BROWSER FALLBACK
+  ================================================ */
+
+  const prefersReducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+  ).matches;
+
+  if (
+    typeof document.startViewTransition !== "function" ||
+    prefersReducedMotion
+  ) {
+    applyTheme();
+    return;
+  }
+
+  /* ================================================
+     START INK SPREAD TRANSITION
+  ================================================ */
+
+  themeTransitionRef.current = true;
+
+  try {
+    root.style.setProperty(
+      "--theme-x",
+      `${x}px`
+    );
+
+    root.style.setProperty(
+      "--theme-y",
+      `${y}px`
+    );
+
+    root.style.setProperty(
+      "--theme-radius",
+      `${radius}px`
+    );
+
+    root.classList.add("theme-transitioning");
+
+    const transition = document.startViewTransition(
+      () => {
+        applyTheme();
+      }
+    );
+
+    // A skipped visual transition can reject ready.
+    transition.ready.catch(() => {});
+
+    await transition.finished;
+  } catch {
+    // Keep theme switching functional if animation fails.
+    applyTheme();
+  } finally {
+    root.classList.remove("theme-transitioning");
+
+    root.style.removeProperty("--theme-x");
+
+    root.style.removeProperty("--theme-y");
+
+    root.style.removeProperty("--theme-radius");
+
+    themeTransitionRef.current = false;
+  }
+};
 
   /* ================================================
      ACTIVE NAVIGATION

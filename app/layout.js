@@ -4,6 +4,7 @@ import Providers from "./providers";
 import ClientLayout from "@/components/ClientLayout";
 
 import { Rubik, Instrument_Serif } from "next/font/google";
+import { GoogleTagManager } from "@next/third-parties/google";
 
 /* =========================================
    PRIMARY FONT — RUBIK
@@ -30,13 +31,19 @@ const instrumentSerif = Instrument_Serif({
 });
 
 /* =========================================
+   GOOGLE TAG MANAGER
+========================================= */
+
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID?.trim();
+
+/* =========================================
    SEO METADATA
 ========================================= */
 
 export const metadata = {
-  title: "Qorliq Digital",
+  title: "QORLIQ CV – Build a Professional ATS-Friendly CV in Minutes",
   description:
-    "Premium digital agency for websites, applications, lead generation and CV builder services.",
+    "Build a professional ATS-friendly CV in minutes with QORLIQ CV. Explore modern templates, AI-powered writing assistance and download your CV in PDF, DOCX or JPEG.",
 };
 
 /* =========================================
@@ -45,37 +52,46 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-theme="light"
+      suppressHydrationWarning
+    >
       <head>
+        {/* =====================================
+            THEME INITIALIZATION
+            DEFAULT LIGHT MODE
+        ===================================== */}
+
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function () {
                 try {
-                  var saved = localStorage.getItem("qorliq-theme");
+                  var root = document.documentElement;
 
-                  var systemDark = window.matchMedia(
-                    "(prefers-color-scheme: dark)"
-                  ).matches;
+                  var savedTheme =
+                    localStorage.getItem("qorliq-theme");
 
                   var theme =
-                    saved === "light" || saved === "dark"
-                      ? saved
-                      : systemDark
-                        ? "dark"
-                        : "light";
+                    savedTheme === "dark"
+                      ? "dark"
+                      : "light";
 
-                  document.documentElement.classList.toggle(
+                  root.classList.toggle(
                     "dark",
                     theme === "dark"
                   );
 
-                  document.documentElement.setAttribute(
+                  root.setAttribute(
                     "data-theme",
                     theme
                   );
+
                 } catch (error) {
-                  document.documentElement.classList.remove("dark");
+                  document.documentElement.classList.remove(
+                    "dark"
+                  );
 
                   document.documentElement.setAttribute(
                     "data-theme",
@@ -88,6 +104,16 @@ export default function RootLayout({ children }) {
         />
       </head>
 
+      {/* =====================================
+          GOOGLE TAG MANAGER
+      ===================================== */}
+
+      {GTM_ID && <GoogleTagManager gtmId={GTM_ID} />}
+
+      {/* =====================================
+          WEBSITE BODY
+      ===================================== */}
+
       <body
         className={`
           ${rubik.variable}
@@ -97,7 +123,9 @@ export default function RootLayout({ children }) {
         `}
       >
         <Providers>
-          <ClientLayout>{children}</ClientLayout>
+          <ClientLayout>
+            {children}
+          </ClientLayout>
         </Providers>
       </body>
     </html>

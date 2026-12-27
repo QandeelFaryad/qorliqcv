@@ -310,3 +310,118 @@ body {
     scroll-behavior: auto;
   }
 }
+/* =========================================================
+   QORLIQ CV
+   CIRCULAR INK THEME TRANSITION
+========================================================= */
+
+:root {
+  --theme-x: 50vw;
+  --theme-y: 50vh;
+  --theme-radius: 150vmax;
+
+  --theme-duration: 800ms;
+
+  --theme-easing: cubic-bezier(
+    0.65,
+    0,
+    0.25,
+    1
+  );
+}
+
+/* =========================================================
+   PREVENT CONFLICTING COLOR TRANSITIONS
+========================================================= */
+
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
+/* =========================================================
+   DISABLE DEFAULT BROWSER CROSSFADE
+========================================================= */
+
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+
+/* =========================================================
+   PREVIOUS THEME LAYER
+========================================================= */
+
+html.theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+
+/* =========================================================
+   NEW THEME — INK REVEAL LAYER
+========================================================= */
+
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 2;
+
+  animation-name: qorliq-ink-reveal;
+
+  animation-duration: var(--theme-duration);
+
+  animation-timing-function: var(--theme-easing);
+
+  animation-fill-mode: both;
+
+  will-change: clip-path;
+}
+
+/* =========================================================
+   CIRCULAR INK SPREAD ANIMATION
+========================================================= */
+
+@keyframes qorliq-ink-reveal {
+  0% {
+    clip-path: circle(
+      0px at
+      var(--theme-x)
+      var(--theme-y)
+    );
+  }
+
+  100% {
+    clip-path: circle(
+      var(--theme-radius) at
+      var(--theme-x)
+      var(--theme-y)
+    );
+  }
+}
+
+/* =========================================================
+   MOBILE VIEWPORT
+========================================================= */
+
+@media (max-width: 640px) {
+  :root {
+    --theme-duration: 800ms;
+  }
+}
+
+/* =========================================================
+   ACCESSIBILITY — REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning::view-transition-old(root),
+  html.theme-transitioning::view-transition-new(root) {
+    animation: none !important;
+  }
+
+  body {
+    transition: none !important;
+  }
+}

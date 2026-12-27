@@ -1,12 +1,36 @@
-import PrivacyPolicyContent from "./PrivacyPolicyContent";
+"use client";
 
-export const metadata = {
-  title: "Privacy Policy | QORLIQ CV",
-  description:
-    "Learn how QORLIQ CV handles personal information, CV content, account details, payments, cookies and privacy requests.",
-  robots: { index: false, follow: true }, // Draft: remove noindex only after legal/factual review.
-};
+import { Suspense, useEffect, useState } from "react";
+import PrivacyPolicyContent from "./PrivacyPolicyContent";
+import Loading from "../loading";
 
 export default function PrivacyPolicyPage() {
-  return <PrivacyPolicyContent />;
+  const [showLoader, setShowLoader] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowLoader(false);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <>
+      {/* GLOBAL QORLIQ ANIMATED LOADER */}
+
+      {showLoader && <Loading />}
+
+      {/* PRIVACY POLICY PAGE CONTENT */}
+
+      <div
+        className={showLoader ? "invisible" : "visible"}
+        inert={showLoader}
+      >
+        <Suspense fallback={<Loading />}>
+          <PrivacyPolicyContent />
+        </Suspense>
+      </div>
+    </>
+  );
 }

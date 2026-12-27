@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
 import DashboardSidebar from "@/components/customer-dashboard/DashboardSidebar";
@@ -59,8 +66,11 @@ export default function CustomerDashboardLayout({ children }) {
 
   const [themeReady, setThemeReady] = useState(false);
 
+  const themeTransitionRef = useRef(false);
+
   /* =========================================
      LOAD SAVED THEME
+     DEFAULT ALWAYS LIGHT
   ========================================= */
 
   useEffect(() => {
@@ -69,20 +79,13 @@ export default function CustomerDashboardLayout({ children }) {
         THEME_STORAGE_KEY
       );
 
-      const systemDark = window.matchMedia(
-        "(prefers-color-scheme: dark)"
-      ).matches;
-
       const initialTheme =
-        savedTheme === "light" || savedTheme === "dark"
-          ? savedTheme
-          : systemDark
-            ? "dark"
-            : "light";
+        savedTheme === "dark" ? "dark" : "light";
 
       setTheme(initialTheme);
     } catch (error) {
       console.error("Dashboard theme error:", error);
+
       setTheme("light");
     } finally {
       setThemeReady(true);
@@ -97,21 +100,145 @@ export default function CustomerDashboardLayout({ children }) {
     if (!themeReady) return;
 
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
+      localStorage.setItem(
+        THEME_STORAGE_KEY,
+        theme
+      );
     } catch (error) {
-      console.error("Dashboard theme save error:", error);
+      console.error(
+        "Dashboard theme save error:",
+        error
+      );
     }
   }, [theme, themeReady]);
 
   /* =========================================
-     TOGGLE THEME
+     CIRCULAR INK THEME TRANSITION
   ========================================= */
 
-  const toggleTheme = useCallback(() => {
-    setTheme((current) =>
-      current === "light" ? "dark" : "light"
-    );
-  }, []);
+  const toggleTheme = useCallback(
+    async (event) => {
+      if (
+        !themeReady ||
+        themeTransitionRef.current
+      ) {
+        return;
+      }
+
+      const root = document.documentElement;
+
+      const nextTheme =
+        theme === "dark" ? "light" : "dark";
+
+      /* =====================================
+         BUTTON POSITION
+      ===================================== */
+
+      const button = event.currentTarget;
+
+      const rect = button.getBoundingClientRect();
+
+      const x = rect.left + rect.width / 2;
+
+      const y = rect.top + rect.height / 2;
+
+      /* =====================================
+         FULL SCREEN RADIUS
+      ===================================== */
+
+      const radius =
+        Math.ceil(
+          Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+          )
+        ) + 2;
+
+      /* =====================================
+         APPLY DASHBOARD THEME
+      ===================================== */
+
+      const applyTheme = () => {
+        flushSync(() => {
+          setTheme(nextTheme);
+        });
+      };
+
+      /* =====================================
+         BROWSER SUPPORT & ACCESSIBILITY
+      ===================================== */
+
+      const prefersReducedMotion =
+        window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+      if (
+        typeof document.startViewTransition !==
+          "function" ||
+        prefersReducedMotion
+      ) {
+        applyTheme();
+        return;
+      }
+
+      /* =====================================
+         START INK ANIMATION
+      ===================================== */
+
+      themeTransitionRef.current = true;
+
+      try {
+        root.style.setProperty(
+          "--theme-x",
+          `${x}px`
+        );
+
+        root.style.setProperty(
+          "--theme-y",
+          `${y}px`
+        );
+
+        root.style.setProperty(
+          "--theme-radius",
+          `${radius}px`
+        );
+
+        root.classList.add(
+          "theme-transitioning"
+        );
+
+        const transition =
+          document.startViewTransition(() => {
+            applyTheme();
+          });
+
+        transition.ready.catch(() => {});
+
+        await transition.finished;
+      } catch (error) {
+        console.error(
+          "Dashboard theme transition error:",
+          error
+        );
+
+        applyTheme();
+      } finally {
+        root.classList.remove(
+          "theme-transitioning"
+        );
+
+        root.style.removeProperty("--theme-x");
+
+        root.style.removeProperty("--theme-y");
+
+        root.style.removeProperty("--theme-radius");
+
+        themeTransitionRef.current = false;
+      }
+    },
+    [theme, themeReady]
+  );
 
   /* =========================================
      MOBILE SIDEBAR
@@ -134,7 +261,10 @@ export default function CustomerDashboardLayout({ children }) {
       router.push("/login");
       router.refresh();
     } catch (error) {
-      console.error("Dashboard logout error:", error);
+      console.error(
+        "Dashboard logout error:",
+        error
+      );
     }
   };
 
@@ -183,7 +313,8 @@ export default function CustomerDashboardLayout({ children }) {
           lg:ml-[290px]
         "
         style={{
-          backgroundColor: "var(--qd-background-soft)",
+          backgroundColor:
+            "var(--qd-background-soft)",
         }}
       >
         {/* HEADER */}
@@ -211,7 +342,8 @@ export default function CustomerDashboardLayout({ children }) {
             overscroll-contain
           "
           style={{
-            backgroundColor: "var(--qd-background-soft)",
+            backgroundColor:
+              "var(--qd-background-soft)",
           }}
         >
           <div

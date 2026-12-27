@@ -1,0 +1,699 @@
+.wrap {
+  --ink: #07183f;
+  --muted: #52617a;
+  --a: #00d5df;
+  --line: #dce6f3;
+  background:
+    radial-gradient(ellipse at 80% 0%, #dff9fc, transparent 42%), #f5f9ff;
+  color: var(--ink);
+  padding: 48px 20px;
+  min-height: 100vh;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.wrap *,
+.wrap {
+  box-sizing: border-box;
+}
+.wrap :is(h1, h2, h3, p, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.wrap header,
+.wrap footer {
+  text-align: center;
+  max-width: 740px;
+  margin: auto;
+}
+.brand,
+.note,
+.primary,
+.ok,
+.link,
+.actions,
+.actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.brand {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #087584;
+}
+.wrap h1 {
+  font-size: clamp(34px, 5vw, 54px);
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  margin: 12px 0;
+  outline: none;
+  font-weight: 700;
+}
+.wrap p,
+.wrap footer,
+.note,
+.drop span,
+.label span {
+  color: var(--muted);
+}
+.wrap header p {
+  font-size: 17px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  max-width: 990px;
+  margin: 32px auto 24px;
+  gap: 24px;
+  align-items: start;
+}
+.card,
+.panel {
+  min-width: 0;
+  border-radius: 24px;
+  padding: 32px;
+  box-shadow: 0 14px 50px #07183f0d;
+}
+.card {
+  background: white;
+  border: 1px solid var(--line);
+}
+.wrap h2 {
+  font-size: 23px;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+}
+.wrap button,
+.primary,
+.wrap textarea {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+}
+.wrap button,
+.primary,
+.wrap summary {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 14px;
+}
+.wrap button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.tabs {
+  display: flex;
+  margin: 18px 0;
+  background: #eff4fb;
+  padding: 4px;
+  border-radius: 12px;
+}
+.tabs button {
+  width: 50%;
+  padding: 9px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.tabs button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 2px 6px #07183f14;
+}
+.drop {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  background: #f6fcfe;
+  position: relative;
+  border: 1.5px dashed #68b9c8;
+  border-radius: 14px;
+  padding: 16px;
+  text-align: center;
+  min-height: 165px;
+}
+.drop b {
+  max-width: 100%;
+}
+.drop:hover,
+.drop[data-drag="true"] {
+  background: #e3fbfd;
+}
+.drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.drop svg {
+  background: #d3f8fa;
+  color: #006574;
+  padding: 11px;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  margin-bottom: 5px;
+}
+.drop span,
+.label span,
+.note,
+.wrap footer,
+.panel p {
+  font-size: 13px;
+  font-weight: 400;
+}
+.label {
+  display: block;
+  margin: 20px 0;
+  font-weight: 600;
+}
+.label span {
+  float: right;
+}
+.wrap textarea {
+  display: block;
+  width: 100%;
+  height: 90px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  resize: vertical;
+  margin-top: 8px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 400;
+  background: white;
+}
+.wrap .large {
+  height: 165px;
+}
+.wrap :is(textarea, button, a, summary):focus-visible,
+.drop:focus-within {
+  outline: 3px solid #008690;
+  outline-offset: 2px;
+}
+.wrap .primary {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 12px;
+  background: var(--a);
+  text-decoration: none;
+  padding: 12px;
+  font-size: 16px;
+  text-align: center;
+  margin-top: 18px;
+}
+.wrap .primary:hover {
+  background: #00c6d2;
+}
+.wrap .note {
+  margin-top: 14px;
+}
+.panel {
+  color: white;
+  background:
+    radial-gradient(circle at 90% 0%, #164777, transparent 44%), #061747;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.line b {
+  font-size: 18px;
+}
+.line small,
+.badge {
+  color: #8df9fa;
+  padding: 5px 10px;
+  background: #00d5df22;
+  border-radius: 8px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.ring,
+.ring div {
+  display: grid;
+  place-content: center;
+  margin: auto;
+  border-radius: 50%;
+  text-align: center;
+}
+.ring {
+  width: 165px;
+  height: 165px;
+  background: conic-gradient(var(--a) var(--amount), #ffffff24 0);
+  margin: 30px auto;
+}
+.ring div {
+  width: 147px;
+  height: 147px;
+  background: #091f50;
+  color: #cad8ef;
+  font-size: 13px;
+}
+.ring strong {
+  color: white;
+  font-size: 55px;
+  line-height: 1.1;
+  letter-spacing: -2px;
+}
+.row {
+  margin: 17px 0;
+  font-size: 14px;
+}
+.bar,
+.bar div {
+  height: 6px;
+  border-radius: 6px;
+  background: #ffffff22;
+  margin-top: 7px;
+}
+.bar div {
+  background: var(--a);
+}
+.panel p {
+  color: #cddef5;
+  border-top: 1px solid #ffffff26;
+  padding-top: 18px;
+  margin-top: 25px;
+}
+.wrap .error {
+  color: #a32c20;
+  margin: 12px 0;
+}
+.item {
+  display: flex;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.item svg {
+  color: #b85809;
+  width: 19px;
+  flex-shrink: 0;
+}
+.item p,
+.terms p {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.wrap details,
+.terms {
+  margin: 18px 0;
+}
+.ok,
+.link {
+  justify-content: start;
+  color: #007769;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.terms {
+  background: #f4f8ff;
+  border-radius: 12px;
+  padding: 16px;
+}
+.terms p {
+  margin-bottom: 10px;
+}
+.wrap pre {
+  white-space: pre-wrap;
+  max-height: 300px;
+  overflow: auto;
+}
+.badge {
+  color: #00616b;
+  letter-spacing: 0;
+  margin-bottom: 15px;
+  font-size: 13px;
+}
+.actions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+  gap: 14px;
+}
+.actions button {
+  padding: 5px;
+}
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 560px;
+  }
+  .wrap {
+    padding: 32px 14px;
+  }
+  .card,
+  .panel {
+    padding: 21px;
+  }
+  .panel:has(.line small) {
+    order: 0;
+  }
+  .card:has(.actions) {
+    order: 1;
+  }
+  .wrap header p {
+    font-size: 15px;
+  }
+}
+@media print {
+  .wrap {
+    padding: 0;
+    background: white;
+    print-color-adjust: exact;
+  }
+  .grid {
+    display: block;
+  }
+  .primary,
+  .note,
+  .actions,
+  .extracted,
+  .wrap .note,
+  .wrap .primary {
+    display: none;
+  }
+  .panel,
+  .item,
+  .terms {
+    break-inside: avoid;
+  }
+  .card,
+  .panel {
+    box-shadow: none;
+    padding: 15px;
+  }
+  .wrap h1 {
+    font-size: 28px;
+  }
+}
+.wrap {
+  color-scheme: light;
+}
+.wrap button {
+  font-family: inherit;
+}
+.wrap textarea::placeholder {
+  color: #62728c;
+}
+
+/* =========================================
+   QORLIQ GLOBAL THEME INTEGRATION
+========================================= */
+
+.wrap {
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --a: var(--accent);
+  --line: var(--border);
+
+  background:
+    radial-gradient(
+      ellipse at 80% 0%,
+      color-mix(in srgb, var(--accent) 8%, transparent),
+      transparent 42%
+    ),
+    var(--background-soft);
+
+  color: var(--text-primary);
+
+  color-scheme: inherit;
+
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+/* =========================================
+   HEADINGS
+========================================= */
+
+.wrap h1,
+.wrap h2,
+.wrap h3 {
+  color: var(--text-primary);
+}
+
+.wrap header p,
+.wrap footer,
+.wrap .note,
+.wrap .label span {
+  color: var(--text-secondary);
+}
+
+/* =========================================
+   MAIN CARD
+========================================= */
+
+.wrap .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+
+  box-shadow:
+    0 14px 50px rgb(var(--shadow-color) / 0.08);
+
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+
+/* =========================================
+   UPLOAD AND PASTE TABS
+========================================= */
+
+.wrap .tabs {
+  background: var(--background-muted);
+}
+
+.wrap .tabs button {
+  color: var(--text-secondary);
+}
+
+.wrap .tabs button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+
+  box-shadow:
+    0 2px 8px rgb(var(--shadow-color) / 0.12);
+}
+
+/* =========================================
+   DRAG AND DROP AREA
+========================================= */
+
+.wrap .drop {
+  background: var(--background-soft);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+
+  transition: all 0.25s ease;
+}
+
+.wrap .drop:hover,
+.wrap .drop[data-drag="true"] {
+  background: color-mix(
+    in srgb,
+    var(--accent) 10%,
+    var(--surface)
+  );
+
+  border-color: var(--accent);
+}
+
+.wrap .drop svg {
+  background: color-mix(
+    in srgb,
+    var(--accent) 15%,
+    var(--surface)
+  );
+
+  color: #087584;
+}
+
+.wrap .drop span {
+  color: var(--text-secondary);
+}
+
+/* =========================================
+   INPUT AND TEXTAREA
+========================================= */
+
+.wrap textarea {
+  background: var(--background);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.wrap textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.wrap textarea:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.wrap .label {
+  color: var(--text-primary);
+}
+
+/* =========================================
+   PRIMARY BUTTON
+========================================= */
+
+.wrap .primary {
+  background: var(--accent);
+  color: #061747;
+
+  transition:
+    background-color 0.25s ease,
+    transform 0.25s ease;
+}
+
+.wrap .primary:hover {
+  background: var(--accent-hover);
+  color: #061747;
+  transform: translateY(-2px);
+}
+
+/* =========================================
+   RESULT AND KEYWORDS
+========================================= */
+
+.wrap .terms {
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.wrap .terms p,
+.wrap .item p {
+  color: var(--text-secondary);
+}
+
+.wrap .item {
+  border-bottom-color: var(--border);
+}
+
+.wrap .item b,
+.wrap summary,
+.wrap details {
+  color: var(--text-primary);
+}
+
+.wrap pre {
+  background: var(--background-soft);
+  color: var(--text-primary);
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
+.wrap .actions button {
+  color: var(--text-primary);
+  transition: all 0.25s ease;
+}
+
+.wrap .actions button:hover {
+  color: var(--accent-hover);
+}
+
+.wrap .actions .save {
+  background: var(--accent);
+  color: #061747;
+
+  padding: 10px 18px;
+  border-radius: 10px;
+
+  font-weight: 600;
+}
+
+.wrap .actions .save:hover {
+  background: var(--accent-hover);
+  color: #061747;
+  transform: translateY(-2px);
+}
+
+.wrap .actions .save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+:global(.dark) .wrap .brand {
+  color: var(--accent);
+}
+
+:global(.dark) .wrap .drop svg {
+  color: var(--accent);
+}
+
+:global(.dark) .wrap .ok,
+:global(.dark) .wrap .link,
+:global(.dark) .wrap .badge {
+  color: var(--accent);
+}
+
+:global(.dark) .wrap .error {
+  color: #ffb4ad;
+}
+
+:global(.dark) .wrap .item svg {
+  color: #ffbf80;
+}
+
+/* =========================================
+   SCORE PANEL DARK MODE
+========================================= */
+
+:global(.dark) .wrap .panel {
+  background:
+    radial-gradient(
+      circle at 90% 0%,
+      var(--surface-secondary),
+      transparent 65%
+    ),
+    var(--surface);
+
+  border: 1px solid var(--border);
+
+  box-shadow:
+    0 14px 50px rgb(var(--shadow-color) / 0.15);
+}
+
+:global(.dark) .wrap .ring div {
+  background: var(--surface);
+}
+
+:global(.dark) .wrap .panel p {
+  color: var(--text-secondary);
+}
+
+:global(.dark) .wrap .panel strong {
+  color: var(--text-primary);
+}

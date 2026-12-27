@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
+  FileSearch,
   Sparkles,
 } from "lucide-react";
 
@@ -717,112 +718,130 @@ export default function HeroSection() {
             </motion.p>
 
             {/* BUTTONS */}
+{/* BUTTONS */}
 
-            <motion.div
-              variants={fadeUp}
-              className="
-                mt-7
-                flex
-                flex-wrap
-                items-center
-                gap-3
-              "
-            >
-              <motion.div
-                whileHover={
-                  reduceMotion
-                    ? undefined
-                    : {
-                        y: -3,
-                      }
-                }
-                whileTap={{
-                  scale: 0.98,
-                }}
-              ><Link
-  href="/cv-builder"
+<motion.div
+  variants={fadeUp}
   className="
-    group
-    inline-flex
-    h-11
+    mt-7
+    flex
+    flex-wrap
     items-center
-    justify-center
-    gap-2.5
-    whitespace-nowrap
-    rounded-xl
-    bg-[#07183f]
-    px-6
-    text-[13px]
-    font-semibold
-    tracking-[-0.01em]
-    text-white
-    shadow-sm
-    transition-all
-    duration-300
-
-    hover:-translate-y-0.5
-    hover:bg-[#102b66]
-    hover:shadow-[0_8px_20px_rgba(7,24,63,0.15)]
-
-    focus-visible:outline-2
-    focus-visible:outline-offset-4
-    focus-visible:outline-accent
-
-    dark:bg-accent
-    dark:text-[#061747]
-    dark:hover:bg-accent-hover
+    gap-3
   "
 >
-  <span>Create Your CV</span>
+  {/* CREATE YOUR CV */}
 
-  <ArrowUpRight
-    size={16}
-    strokeWidth={1.9}
-    className="
-      transition-transform
-      duration-300
-      group-hover:translate-x-0.5
-      group-hover:-translate-y-0.5
-    "
-  />
-</Link>
-              </motion.div>
+  <motion.div
+    whileHover={reduceMotion ? undefined : { y: -3 }}
+    whileTap={{ scale: 0.98 }}
+  >
+    <Link
+      href="/cv-builder"
+      className="
+        group
+        inline-flex
+        h-11
+        items-center
+        justify-center
+        gap-2.5
+        whitespace-nowrap
+        rounded-xl
+        bg-[#07183f]
+        px-6
+        text-[13px]
+        font-semibold
+        tracking-[-0.01em]
+        text-white
+        shadow-sm
+        transition-all
+        duration-300
 
-              <motion.div
-                whileHover={
-                  reduceMotion
-                    ? undefined
-                    : {
-                        y: -3,
-                      }
-                }
-                whileTap={{
-                  scale: 0.98,
-                }}
-              >
-                <Link
-                  href="/#layouts"
-                  className="
-                    inline-flex
-                    h-12
-                    items-center
-                    justify-center
-                    rounded-lg
-                    border
-                    border-border-strong
-                    bg-surface
-                    px-5
-                    text-[13px]
-                    font-semibold
-                    text-text-primary
-                    transition-colors
-                    hover:bg-background-soft
-                  "
-                >
-                  See the layouts
-                </Link>
-              </motion.div>
-            </motion.div>
+        hover:bg-[#102b66]
+        hover:shadow-[0_8px_20px_rgba(7,24,63,0.15)]
+
+        focus-visible:outline-2
+        focus-visible:outline-offset-4
+        focus-visible:outline-accent
+
+        dark:bg-accent
+        dark:text-[#061747]
+        dark:hover:bg-accent-hover
+      "
+    >
+      <span>Create Your CV</span>
+
+      <ArrowUpRight
+        size={16}
+        strokeWidth={1.9}
+        className="
+          transition-transform
+          duration-300
+          group-hover:translate-x-0.5
+          group-hover:-translate-y-0.5
+        "
+      />
+    </Link>
+  </motion.div>
+
+  {/* ATS CHECKER */}
+
+  <motion.div
+    whileHover={reduceMotion ? undefined : { y: -3 }}
+    whileTap={{ scale: 0.98 }}
+  >
+    <Link
+      href="/ats-checker"
+      className="
+        group
+        inline-flex
+        h-11
+        items-center
+        justify-center
+        gap-2
+        whitespace-nowrap
+        rounded-xl
+        border
+        border-border-strong
+        bg-surface
+        px-5
+        text-[13px]
+        font-semibold
+        tracking-[-0.01em]
+        text-text-primary
+        shadow-sm
+        transition-all
+        duration-300
+
+        hover:border-accent
+        hover:bg-background-soft
+        hover:shadow-md
+
+        focus-visible:outline-2
+        focus-visible:outline-offset-4
+        focus-visible:outline-accent
+      "
+    >
+      <FileSearch
+        size={17}
+        strokeWidth={1.9}
+        aria-hidden="true"
+        className="
+          transition-transform
+          duration-300
+          group-hover:scale-110
+        "
+      />
+
+      <span>ATS Checker</span>
+    </Link>
+  </motion.div>
+
+  {/* SEE THE LAYOUTS */}
+
+</motion.div>
+
+{/* BENEFITS */}
 
             {/* BENEFITS */}
 

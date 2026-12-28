@@ -1,7 +1,10 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,18 +18,32 @@ import {
 } from "motion/react";
 
 import {
-  
-  ArrowUpRight,
-  Check,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   FileText,
   Sparkles,
+  Check,
 } from "lucide-react";
 
 /* =========================================================
+   QORLIQ CV — COMPLETE LAYOUTS SECTION
+
+   FEATURES
+   - 10 professional CV templates
+   - All templates in one horizontal row
+   - Full A4 document preview
+   - Template-specific layouts
+   - Individual template colors
+   - Left and right navigation
+   - Mobile swipe support
+   - Live color customization
+   - Original template IDs preserved
+   - QORLIQ navy/teal design hierarchy
+========================================================= */
+
+/* =========================================================
    TEMPLATE DATA
-   Selected from the existing CV Builder collection
 ========================================================= */
 
 const templates = [
@@ -213,7 +230,7 @@ const templates = [
 ];
 
 /* =========================================================
-   SAMPLE CV CONTENT
+   SAMPLE CV DATA
 ========================================================= */
 
 const cvData = {
@@ -284,19 +301,6 @@ const cvData = {
     "English — Fluent",
     "Arabic — Professional",
   ],
-
-  projects: [
-    {
-      title: "Operations Reporting Dashboard",
-      detail:
-        "Designed a KPI reporting system that improved performance visibility.",
-    },
-    {
-      title: "Workflow Improvement Project",
-      detail:
-        "Streamlined internal processes and reduced manual administration.",
-    },
-  ],
 };
 
 /* =========================================================
@@ -318,16 +322,12 @@ const photos = {
 };
 
 /* =========================================================
-   A4 SCALE HOOK
-
-   Always renders the complete 794 × 1123 document.
-   Only the visual scale changes.
+   FULL A4 SCALE HOOK
 ========================================================= */
 
 function useA4Scale() {
   const containerRef = useRef(null);
-
-  const [scale, setScale] = useState(0.5);
+  const [scale, setScale] = useState(0);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -339,12 +339,7 @@ function useA4Scale() {
 
       if (!width) return;
 
-      const nextScale = Math.min(
-        width / 794,
-        1
-      );
-
-      setScale(nextScale);
+      setScale(Math.min(width / 794, 1));
     };
 
     updateScale();
@@ -363,7 +358,7 @@ function useA4Scale() {
 }
 
 /* =========================================================
-   CV SECTION TITLE
+   DOCUMENT SECTION HEADING
 ========================================================= */
 
 function CVTitle({ children, color }) {
@@ -389,7 +384,7 @@ function CVTitle({ children, color }) {
 }
 
 /* =========================================================
-   CV EXPERIENCE
+   EXPERIENCE
 ========================================================= */
 
 function Experience({ color, compact = false }) {
@@ -432,7 +427,7 @@ function Experience({ color, compact = false }) {
 }
 
 /* =========================================================
-   CV SKILLS
+   SKILLS
 ========================================================= */
 
 function Skills({ color, dark = false }) {
@@ -456,7 +451,7 @@ function Skills({ color, dark = false }) {
           `}
           style={
             dark
-              ? {}
+              ? undefined
               : {
                   borderLeft: `2px solid ${color}`,
                 }
@@ -470,7 +465,7 @@ function Skills({ color, dark = false }) {
 }
 
 /* =========================================================
-   CV PHOTO
+   PHOTO
 ========================================================= */
 
 function CVPhoto({
@@ -540,7 +535,7 @@ function ContactDetails({
 }
 
 /* =========================================================
-   STANDARD CONTENT
+   STANDARD CV CONTENT
 ========================================================= */
 
 function StandardContent({
@@ -608,43 +603,23 @@ function StandardContent({
 /* =========================================================
    FULL CV TEMPLATE ENGINE
 
-   Renders a complete A4 preview immediately.
+   All 10 existing layout variants are supported.
 ========================================================= */
 
 function FullCVTemplate({ template, color }) {
   const layout = template.layout;
 
-  const isSidebar = layout === "sidebar";
+  /* =====================================================
+     BERLIN SIDE PHOTO
+  ===================================================== */
 
-  const isEuropean = layout === "european";
-
-  const isCorporate = layout === "corporate";
-
-  const isLuxury = layout === "luxury";
-
-  const isExecutive = layout === "executive";
-
-  const isDubai = layout === "dubai";
-
-  const isTech = layout === "tech";
-
-  const isClassic = layout === "classic";
-
-  const isGraduate = layout === "graduate";
-
-  const isClean = layout === "clean";
-
-  /* ========================================
-     SIDEBAR LAYOUT
-  ======================================== */
-
-  if (isSidebar) {
+  if (layout === "sidebar") {
     return (
       <div className="grid h-full grid-cols-[32%_68%] bg-white">
         <aside
           className="flex h-full flex-col gap-8 p-7 text-white"
           style={{
-            background: color,
+            backgroundColor: color,
           }}
         >
           <CVPhoto
@@ -702,11 +677,11 @@ function FullCVTemplate({ template, color }) {
     );
   }
 
-  /* ========================================
-     EUROPEAN PHOTO LAYOUT
-  ======================================== */
+  /* =====================================================
+     EU PHOTO DOCUMENT
+  ===================================================== */
 
-  if (isEuropean) {
+  if (layout === "european") {
     return (
       <div className="h-full bg-white p-10">
         <header
@@ -733,7 +708,10 @@ function FullCVTemplate({ template, color }) {
               {template.nameText}
             </h2>
 
-            <p className="mt-1 text-sm" style={{ color }}>
+            <p
+              className="mt-1 text-sm"
+              style={{ color }}
+            >
               {template.role}
             </p>
           </div>
@@ -742,17 +720,26 @@ function FullCVTemplate({ template, color }) {
         <div className="mt-9 grid grid-cols-[28%_72%] gap-6">
           <aside className="space-y-8">
             <section>
-              <CVTitle color={color}>Contact</CVTitle>
+              <CVTitle color={color}>
+                Contact
+              </CVTitle>
+
               <ContactDetails vertical />
             </section>
 
             <section>
-              <CVTitle color={color}>Skills</CVTitle>
+              <CVTitle color={color}>
+                Skills
+              </CVTitle>
+
               <Skills color={color} />
             </section>
 
             <section>
-              <CVTitle color={color}>Languages</CVTitle>
+              <CVTitle color={color}>
+                Languages
+              </CVTitle>
+
               {cvData.languages.map((item) => (
                 <p
                   key={item}
@@ -772,11 +759,11 @@ function FullCVTemplate({ template, color }) {
     );
   }
 
-  /* ========================================
-     CORPORATE PHOTO LAYOUT
-  ======================================== */
+  /* =====================================================
+     CORPORATE CIRCLE PHOTO
+  ===================================================== */
 
-  if (isCorporate) {
+  if (layout === "corporate") {
     return (
       <div className="h-full bg-white p-10">
         <header className="flex items-center gap-7 border-b border-slate-200 pb-8">
@@ -790,7 +777,10 @@ function FullCVTemplate({ template, color }) {
               {template.nameText}
             </h2>
 
-            <p className="mt-1 text-sm" style={{ color }}>
+            <p
+              className="mt-1 text-sm"
+              style={{ color }}
+            >
               {template.role}
             </p>
 
@@ -812,12 +802,17 @@ function FullCVTemplate({ template, color }) {
             }}
           >
             <section>
-              <CVTitle color={color}>Expertise</CVTitle>
+              <CVTitle color={color}>
+                Expertise
+              </CVTitle>
+
               <Skills color={color} />
             </section>
 
             <section>
-              <CVTitle color={color}>Languages</CVTitle>
+              <CVTitle color={color}>
+                Languages
+              </CVTitle>
 
               {cvData.languages.map((item) => (
                 <p
@@ -834,11 +829,11 @@ function FullCVTemplate({ template, color }) {
     );
   }
 
-  /* ========================================
-     LUXURY PHOTO LAYOUT
-  ======================================== */
+  /* =====================================================
+     LUXURY OVAL PHOTO
+  ===================================================== */
 
-  if (isLuxury) {
+  if (layout === "luxury") {
     return (
       <div className="h-full bg-[#FBF7EF] p-11">
         <header className="text-center">
@@ -863,19 +858,27 @@ function FullCVTemplate({ template, color }) {
 
           <div
             className="mx-auto mt-5 h-px w-24"
-            style={{ backgroundColor: color }}
+            style={{
+              backgroundColor: color,
+            }}
           />
         </header>
 
         <div className="mt-10 grid grid-cols-[30%_70%] gap-7">
           <aside className="space-y-8">
             <section>
-              <CVTitle color={color}>Contact</CVTitle>
+              <CVTitle color={color}>
+                Contact
+              </CVTitle>
+
               <ContactDetails vertical />
             </section>
 
             <section>
-              <CVTitle color={color}>Skills</CVTitle>
+              <CVTitle color={color}>
+                Skills
+              </CVTitle>
+
               <Skills color={color} />
             </section>
           </aside>
@@ -888,11 +891,16 @@ function FullCVTemplate({ template, color }) {
     );
   }
 
-  /* ========================================
-     EXECUTIVE / DUBAI LAYOUT
-  ======================================== */
+  /* =====================================================
+     LONDON EXECUTIVE / DUBAI CORPORATE
+  ===================================================== */
 
-  if (isExecutive || isDubai) {
+  if (
+    layout === "executive" ||
+    layout === "dubai"
+  ) {
+    const isDubai = layout === "dubai";
+
     return (
       <div className="h-full bg-white">
         <header
@@ -964,16 +972,16 @@ function FullCVTemplate({ template, color }) {
     );
   }
 
-  /* ========================================
-     TECH LAYOUT
-  ======================================== */
+  /* =====================================================
+     TECH MINIMAL
+  ===================================================== */
 
-  if (isTech) {
+  if (layout === "tech") {
     return (
       <div className="h-full bg-white p-10">
-        <header className="rounded-xl bg-[#0f172a] p-8 text-white">
+        <header className="rounded-xl bg-[#0F172A] p-8 text-white">
           <p className="font-mono text-[11px] text-cyan-400">
-            const candidate = () =&gt; {"{"}
+            {"const candidate = () => {"}
           </p>
 
           <h2 className="mt-3 font-mono text-[30px] font-bold">
@@ -1016,9 +1024,12 @@ function FullCVTemplate({ template, color }) {
     );
   }
 
-  /* ========================================
-     CLASSIC / GRADUATE / CLEAN LAYOUT
-  ======================================== */
+  /* =====================================================
+     CLEAN ATS / CLASSIC PRO / GRADUATE FRESH
+  ===================================================== */
+
+  const isClassic = layout === "classic";
+  const isGraduate = layout === "graduate";
 
   return (
     <div className="h-full bg-white p-11">
@@ -1026,11 +1037,7 @@ function FullCVTemplate({ template, color }) {
         className={`
           pb-7
 
-          ${
-            isClassic
-              ? "text-center"
-              : "text-left"
-          }
+          ${isClassic ? "text-center" : "text-left"}
 
           ${
             isGraduate
@@ -1074,10 +1081,11 @@ function FullCVTemplate({ template, color }) {
 /* =========================================================
    FULL A4 PREVIEW
 
-   IMPORTANT:
-   - Never cuts document to 410px
-   - No preview modal required
-   - Maintains actual A4 ratio
+   Original document dimensions:
+   794 × 1123
+
+   The document is visually scaled according to
+   available container width.
 ========================================================= */
 
 function A4Preview({ template, color }) {
@@ -1086,7 +1094,7 @@ function A4Preview({ template, color }) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full"
+      className="relative w-full min-w-0 overflow-hidden"
     >
       <div
         className="relative mx-auto"
@@ -1122,146 +1130,6 @@ function A4Preview({ template, color }) {
 }
 
 /* =========================================================
-   TEMPLATE SELECTOR
-========================================================= */
-
-function TemplateSelector({
-  template,
-  active,
-  index,
-  onClick,
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`
-        group
-        relative
-        flex
-        w-full
-        items-start
-        gap-4
-        border-b
-        border-border
-        px-5
-        py-5
-        lg:min-h-[185px]
-        lg:gap-5
-        lg:rounded-2xl
-        lg:border-b-0
-        lg:px-7
-        lg:py-9
-        text-left
-        transition-all
-        duration-300
-
-        ${
-          active
-            ? "bg-background-muted"
-            : "hover:bg-background-soft"
-        }
-      `}
-    >
-      {active && (
-        <motion.span
-          layoutId="active-template-line"
-          className="
-            absolute
-            inset-y-0
-            left-0
-            w-[3px]
-            bg-accent
-          "
-        />
-      )}
-
-      <span
-        className="
-          mt-1
-          font-mono
-          text-[11px]
-          text-text-muted
-        "
-      >
-        {String(index + 1).padStart(2, "0")}
-      </span>
-
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-3">
-          <h3
-            className={`
-              text-[21px]
-              sm:text-[22px]
-              lg:text-[24px]
-              lg:leading-[1.3]
-              font-semibold
-              tracking-[-0.035em]
-              transition-colors
-
-              ${
-                active
-                  ? "text-text-primary"
-                  : "text-text-secondary group-hover:text-text-primary"
-              }
-            `}
-          >
-            {template.name}
-          </h3>
-
-          <ArrowUpRight
-            size={17}
-            className={`
-              shrink-0
-              transition-all
-              duration-300
-
-              ${
-                active
-                  ? "text-accent"
-                  : "text-text-muted opacity-0 group-hover:opacity-100"
-              }
-            `}
-          />
-        </div>
-
-        <p
-          className="
-            mt-2
-            text-[12px]
-            leading-[1.7]
-            text-text-secondary
-            lg:mt-3
-            lg:max-w-[340px]
-            lg:text-[13px]
-            lg:leading-[1.8]
-          "
-        >
-          {template.description}
-        </p>
-
-        {active && (
-          <span
-            className="
-              mt-3
-              inline-block
-              font-mono
-              text-[10px]
-              uppercase
-              tracking-[0.15em]
-              text-text-muted
-            "
-          >
-            {template.category}
-          </span>
-        )}
-      </div>
-    </button>
-  );
-}
-
-/* =========================================================
    COLOR SELECTOR
 ========================================================= */
 
@@ -1270,686 +1138,1542 @@ function ColorSelector({
   selectedColor,
   onChange,
 }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2.5">
-      {template.colors.map((color, index) => (
-        <button
-          key={`${template.id}-${color}-${index}`}
-          type="button"
-          onClick={() => onChange(color)}
-          aria-label={`Select color ${index + 1}`}
-          aria-pressed={selectedColor === color}
-          className={`
-            relative
-            h-7
-            w-7
-            rounded-full
-            border-2
-            transition-all
-            duration-200
-            hover:scale-110
+  if (!template?.colors?.length) {
+    return null;
+  }
 
-            ${
-              selectedColor === color
-                ? "scale-110 border-text-primary ring-2 ring-border-strong"
-                : "border-surface"
-            }
-          `}
-          style={{
-            backgroundColor: color,
-          }}
-        >
-          {selectedColor === color && (
-            <Check
-              size={13}
-              className="absolute inset-0 m-auto text-white"
-            />
-          )}
-        </button>
-      ))}
+  const lightColors = new Set([
+    "#DBEAFE",
+    "#FEF3C7",
+    "#F8FAFC",
+    "#CFFAFE",
+    "#CCFBF1",
+    "#D1FAE5",
+    "#CBD5E1",
+    "#F1F5F9",
+    "#94A3B8",
+    "#60A5FA",
+    "#67E8F9",
+    "#5EEAD4",
+    "#34D399",
+    "#FACC15",
+  ]);
+
+  return (
+    <div
+      role="group"
+      aria-label={`Choose a colour for ${template.name}`}
+      className="flex flex-wrap items-center gap-2.5"
+    >
+      {template.colors.map((color, index) => {
+        const isSelected = selectedColor === color;
+
+        return (
+          <button
+            key={`${template.id}-${color}-${index}`}
+            type="button"
+            onClick={() => onChange(color)}
+            aria-label={`Select colour ${index + 1} for ${template.name}`}
+            aria-pressed={isSelected}
+            title={color}
+            className={`
+              relative
+              flex
+              h-8
+              w-8
+              shrink-0
+              items-center
+              justify-center
+              rounded-full
+              border-2
+              transition-all
+              duration-200
+              hover:scale-110
+              focus-visible:outline-2
+              focus-visible:outline-offset-3
+              focus-visible:outline-accent
+
+              ${
+                isSelected
+                  ? "scale-110 border-text-primary ring-2 ring-accent/40 ring-offset-2 ring-offset-background"
+                  : "border-border hover:border-accent/60"
+              }
+            `}
+            style={{
+              backgroundColor: color,
+            }}
+          >
+            {isSelected && (
+              <Check
+                size={14}
+                strokeWidth={3}
+                className={
+                  lightColors.has(color.toUpperCase())
+                    ? "text-[#07183F]"
+                    : "text-white"
+                }
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 /* =========================================================
-   MAIN LAYOUTS SECTION
+   MAIN HORIZONTAL LAYOUTS SECTION
+========================================================= */
+
+/* =========================================================
+   QORLIQ CV — HORIZONTAL CV CAROUSEL
+
+   SAME INTERACTION AS COVER LETTER CAROUSEL
+
+   - Full A4 template previews
+   - Single horizontal row
+   - Auto-slide every 2 seconds
+   - Infinite loop
+   - Desktop hover CTA
+   - Mobile visible CTA
+   - Touch swipe
+   - Individual template colors
+   - Edge-to-edge layout
+========================================================= */
+
+const AUTO_SLIDE_INTERVAL = 2000;
+
+const TOTAL = templates.length;
+
+const EASE = [0.22, 1, 0.36, 1];
+
+/* =========================================================
+   CV TEMPLATE CARD
+========================================================= */
+
+function CVCarouselCard({
+  mobile = false,
+  template,
+  selectedColor,
+  onColorChange,
+}) {
+  const templateURL =
+    `/cv-builder/create?template=${encodeURIComponent(
+      template.id
+    )}&color=${encodeURIComponent(selectedColor)}`;
+
+  return (
+ <article
+  className="group relative mx-auto flex min-w-0 shrink-0 flex-col"
+  style={{ width: "100%", maxWidth: 330 }}
+>
+
+    
+      {/* ===============================================
+          FULL A4 CV DOCUMENT
+      =============================================== */}
+
+      <div
+        className="
+          relative
+          overflow-hidden
+          rounded-[8px]
+          bg-white
+
+          shadow-[0_14px_42px_rgba(7,24,63,0.10)]
+
+          transition-all
+          duration-300
+
+          group-hover:shadow-[0_20px_52px_rgba(7,24,63,0.15)]
+
+          group-focus-within:shadow-[0_20px_52px_rgba(7,24,63,0.15)]
+
+          motion-reduce:transition-none
+        "
+      >
+        {/* ORIGINAL CV DESIGN */}
+
+        <A4Preview
+          template={template}
+          color={selectedColor}
+        />
+
+        {/* =============================================
+            DESKTOP HOVER OVERLAY
+        ============================================= */}
+
+        <div
+          className={`
+            pointer-events-none
+
+            absolute
+            inset-0
+            z-10
+
+            hidden
+            items-center
+            justify-center
+
+            bg-[#07183F]/0
+
+            opacity-0
+
+            transition-all
+            duration-300
+
+            group-hover:pointer-events-auto
+            group-hover:bg-[#07183F]/10
+            group-hover:opacity-100
+
+            group-focus-within:pointer-events-auto
+            group-focus-within:bg-[#07183F]/10
+            group-focus-within:opacity-100
+
+            ${mobile ? "!hidden" : "[@media(hover:hover)]:flex"}
+          `}
+        >
+          <Link
+            href={templateURL}
+            aria-label={`Use ${template.name} CV template`}
+            className="
+              inline-flex
+              min-h-[48px]
+              translate-y-3
+              items-center
+              justify-center
+              gap-2.5
+
+              rounded-xl
+              bg-[#07183F] dark:bg-[#16D4CF] dark:text-[#07183F] dark:hover:bg-[#35E5DF]
+              px-6
+
+              text-[13px]
+              font-semibold
+              text-white
+
+              shadow-[0_10px_28px_rgba(7,24,63,0.20)]
+
+              transition-all
+              duration-300
+
+              hover:bg-[#12305B]
+
+              group-hover:translate-y-0
+              group-focus-within:translate-y-0
+
+              focus-visible:outline-2
+              focus-visible:outline-offset-4
+              focus-visible:outline-[#16D4CF]
+            "
+          >
+            Use Template
+
+            <ArrowRight
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          </Link>
+        </div>
+      </div>
+
+      {/* ===============================================
+          TEMPLATE NAME
+      =============================================== */}
+
+      <div
+        className="
+          flex
+          flex-col
+          items-center
+          justify-center
+          px-3
+          pb-2
+          pt-3
+          text-center
+        "
+      >
+        <h3
+          className="
+            text-[15px]
+            font-semibold
+            tracking-[-0.025em]
+            text-text-primary
+          "
+        >
+          {template.name}
+        </h3>
+
+        <p
+          className="
+            mt-1.5
+            text-[12px]
+            font-medium
+            text-text-secondary
+          "
+        >
+          {template.category}
+        </p>
+      </div>
+
+      {/* ===============================================
+          TEMPLATE COLOR OPTIONS
+      =============================================== */}
+
+      <div
+        role="group"
+        aria-label={`${template.name} colour options`}
+        className="
+          mt-3
+          flex
+          flex-wrap
+          items-center
+          justify-center
+          gap-2
+        "
+      >
+        {template.colors.map((color, index) => {
+          const active = selectedColor === color;
+
+          return (
+            <button
+              key={`${template.id}-${color}-${index}`}
+              type="button"
+              onClick={() => onColorChange(template.id, color)}
+              aria-label={`Select colour ${index + 1} for ${template.name}`}
+              aria-pressed={active}
+              title={color}
+              className={`
+                relative
+                flex
+                h-6
+                w-6
+                shrink-0
+                items-center
+                justify-center
+
+                rounded-full
+                border-2
+
+                transition-all
+                duration-200
+
+                hover:scale-110
+
+                focus-visible:outline-2
+                focus-visible:outline-offset-2
+                focus-visible:outline-[#16D4CF]
+
+                ${
+                  active
+                    ? "scale-110 border-text-primary ring-2 ring-[#16D4CF]/40 ring-offset-2 ring-offset-background"
+                    : "border-border"
+                }
+              `}
+              style={{
+                backgroundColor: color,
+              }}
+            />
+          );
+        })}
+      </div>
+
+      {/* ===============================================
+          MOBILE / TOUCH CTA
+      =============================================== */}
+
+      <Link
+        href={templateURL}
+        className={`
+          mx-auto
+          mt-3
+
+          inline-flex
+          min-h-[46px]
+          w-full
+          items-center
+          justify-center
+          gap-2
+
+          rounded-xl
+          bg-[#07183F] dark:bg-[#16D4CF] dark:text-[#07183F] dark:hover:bg-[#35E5DF]
+          px-5
+
+          text-[12px]
+          font-semibold
+          text-white
+
+          transition-colors
+          duration-200
+
+          hover:bg-[#12305B]
+
+          focus-visible:outline-2
+          focus-visible:outline-offset-2
+          focus-visible:outline-[#16D4CF]
+
+          ${mobile ? "" : "[@media(hover:hover)]:hidden"}
+        `}
+      >
+        Use Template
+
+        <ArrowRight
+          size={16}
+          aria-hidden="true"
+        />
+      </Link>
+    </article>
+  );
+}
+
+/* =========================================================
+   MAIN CAROUSEL
 ========================================================= */
 
 export default function LayoutsSection() {
   const reduceMotion = useReducedMotion();
 
-  const [activeIndex, setActiveIndex] = useState(0);
-  const templateListRef = useRef(null);
-  const scrollFrameRef = useRef(null);
+  const scrollRef = useRef(null);
+  const viewportRef = useRef(null);
+  const swipeStartRef = useRef(null);
+  const [isMobile, setIsMobile] = useState(true);
 
-  // The template list scrolls independently on desktop. The item nearest
-  // the centre of the list controls the live preview on the right.
-  const syncTemplateFromScroll = () => {
-    const list = templateListRef.current;
-    if (!list || !window.matchMedia("(min-width: 1024px)").matches) return;
-
-    if (scrollFrameRef.current !== null) {
-      cancelAnimationFrame(scrollFrameRef.current);
-    }
-
-    scrollFrameRef.current = requestAnimationFrame(() => {
-      const cards = Array.from(list.querySelectorAll("[data-template-index]"));
-      const middle = list.getBoundingClientRect().top + list.clientHeight / 2;
-      let nearestIndex = 0;
-      let nearestDistance = Infinity;
-
-      cards.forEach((card) => {
-        const rect = card.getBoundingClientRect();
-        const distance = Math.abs(rect.top + rect.height / 2 - middle);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestIndex = Number(card.dataset.templateIndex);
-        }
-      });
-      setActiveIndex((current) => current === nearestIndex ? current : nearestIndex);
-      scrollFrameRef.current = null;
-    });
-  };
-
-  useEffect(() => () => {
-    if (scrollFrameRef.current !== null) {
-      cancelAnimationFrame(scrollFrameRef.current);
-    }
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const measure = () => setIsMobile(viewport.clientWidth < 768);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
   }, []);
 
-  const selectTemplate = (index) => {
-    setActiveIndex(index);
-    const list = templateListRef.current;
-    if (!list || !window.matchMedia("(min-width: 1024px)").matches) return;
-    const card = list.querySelector(`[data-template-index="${index}"]`);
-    if (!card) return;
-    const top = card.offsetTop - list.offsetTop - (list.clientHeight - card.clientHeight) / 2;
-    list.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
-  };
+  const interactionTimeoutRef = useRef(null);
 
-  const [selectedColors, setSelectedColors] =
-    useState(() =>
+  const pointerInsideRef = useRef(false);
+
+  const focusInsideRef = useRef(false);
+
+  const touchActiveRef = useRef(false);
+
+  const scrollEndTimeoutRef = useRef(null);
+
+  const initializedRef = useRef(false);
+
+  const [isReady, setIsReady] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  /* =====================================================
+     TEMPLATE COLORS
+  ===================================================== */
+
+  const [selectedColors, setSelectedColors] = useState(
+    () =>
       Object.fromEntries(
         templates.map((template) => [
           template.id,
           template.colors[0],
         ])
       )
+  );
+
+  const handleColorChange = useCallback(
+    (templateId, color) => {
+      setSelectedColors((previous) => ({
+        ...previous,
+        [templateId]: color,
+      }));
+    },
+    []
+  );
+
+
+  /* =====================================================
+     INFINITE SLIDES
+
+     Three copies for seamless movement.
+  ===================================================== */
+
+  const slides = useMemo(
+    () => [
+      ...templates,
+      ...templates,
+      ...templates,
+    ],
+    []
+  );
+
+  /* =====================================================
+     GET SLIDES
+  ===================================================== */
+
+  const getSlides = useCallback(() => {
+    const container = scrollRef.current;
+
+    if (!container) return [];
+
+    return Array.from(
+      container.querySelectorAll("[data-cv-slide]")
+    );
+  }, []);
+
+  /* =====================================================
+     GET SLIDE POSITION
+
+     Position is measured relative to the scroll track.
+  ===================================================== */
+
+const getSlideLeft = useCallback((slide) => {
+  const container = scrollRef.current;
+
+  if (!container || !slide) return 0;
+
+  const containerRect =
+    container.getBoundingClientRect();
+
+  const slideRect =
+    slide.getBoundingClientRect();
+
+  const left =
+    container.scrollLeft +
+    slideRect.left -
+    containerRect.left -
+    container.clientLeft;
+
+  const isMobile = window.matchMedia(
+    "(max-width: 639px)"
+  ).matches;
+
+  if (isMobile) {
+    return (
+      left -
+      (container.clientWidth - slideRect.width) / 2
+    );
+  }
+
+  return left;
+}, []);
+
+  /* =====================================================
+     GET NEAREST SLIDE INDEX
+  ===================================================== */
+
+  const getNearestSlideIndex = useCallback(() => {
+    const container = scrollRef.current;
+
+    if (!container || !TOTAL) {
+      return TOTAL;
+    }
+
+    const cards = getSlides();
+
+    if (!cards.length) {
+      return TOTAL;
+    }
+
+    let closestIndex = TOTAL;
+
+    let minimumDistance = Infinity;
+
+    cards.forEach((card, index) => {
+      const distance = Math.abs(
+        getSlideLeft(card) - container.scrollLeft
+      );
+
+      if (distance < minimumDistance) {
+        minimumDistance = distance;
+        closestIndex = index;
+      }
+    });
+
+    return closestIndex;
+  }, [getSlides, getSlideLeft]);
+
+  /* =====================================================
+     SCROLL TO A SLIDE
+  ===================================================== */
+
+  const scrollToSlide = useCallback(
+    (index, smooth = true) => {
+      const container = scrollRef.current;
+
+      if (!container) return;
+
+      const cards = getSlides();
+
+      const target = cards[index];
+
+      if (!target) return;
+
+      const left = getSlideLeft(target);
+
+      container.scrollTo({
+        left,
+        behavior:
+          smooth && !reduceMotion
+            ? "smooth"
+            : "instant",
+      });
+    },
+    [getSlides, getSlideLeft, reduceMotion]
+  );
+
+  /* =====================================================
+     INITIAL POSITION
+
+     Start from the middle group.
+  ===================================================== */
+
+  useLayoutEffect(() => {
+    if (!TOTAL) return;
+
+    if (isMobile) { initializedRef.current = false; return; }
+    if (initializedRef.current) return;
+
+    const container = scrollRef.current;
+
+    if (!container) return;
+
+    const cards = getSlides();
+
+    if (!cards[TOTAL]) return;
+
+    initializedRef.current = true;
+
+    scrollToSlide(TOTAL, false);
+
+    setActiveIndex(0);
+    setIsReady(true);
+  }, [getSlides, scrollToSlide, isMobile]);
+
+  /* =====================================================
+     INFINITE LOOP CORRECTION
+
+     Move silently between identical slide copies.
+  ===================================================== */
+
+  const correctLoopPosition = useCallback(() => {
+    if (!TOTAL) return;
+
+    if (touchActiveRef.current) return;
+    const current = getNearestSlideIndex();
+
+    if (current < TOTAL) {
+      scrollToSlide(current + TOTAL, false);
+    } else if (current >= TOTAL * 2) {
+      scrollToSlide(current - TOTAL, false);
+    } else if (window.matchMedia("(max-width: 639px)").matches) {
+      const slide = getSlides()[current];
+      if (slide && Math.abs(scrollRef.current.scrollLeft - getSlideLeft(slide)) > 1) scrollToSlide(current, false);
+    }
+  }, [getNearestSlideIndex, scrollToSlide, getSlides, getSlideLeft]);
+
+  /* =====================================================
+     TRACK ACTIVE TEMPLATE
+  ===================================================== */
+
+  const handleScroll = useCallback(() => {
+    if (!TOTAL) return;
+
+    const current = getNearestSlideIndex();
+
+    setActiveIndex(current % TOTAL);
+
+    /*
+      Fallback correction after scrolling settles.
+      Supports environments without scrollend.
+    */
+
+    if (scrollEndTimeoutRef.current) {
+      clearTimeout(scrollEndTimeoutRef.current);
+    }
+
+    scrollEndTimeoutRef.current = window.setTimeout(
+      () => {
+        correctLoopPosition();
+      },
+      180
+    );
+  }, [getNearestSlideIndex, correctLoopPosition]);
+
+  /* =====================================================
+     MOVE LEFT / RIGHT
+  ===================================================== */
+
+  const move = useCallback(
+    (direction) => {
+      if (!TOTAL) return;
+      if (isMobile) {
+        setActiveIndex(index => (index + direction + TOTAL) % TOTAL);
+        return;
+      }
+
+      /*
+        Normalize position before starting movement.
+      */
+
+      const current = getNearestSlideIndex();
+
+      let normalized = current;
+
+      if (current < TOTAL) {
+        normalized = current + TOTAL;
+
+        scrollToSlide(normalized, false);
+      } else if (current >= TOTAL * 2) {
+        normalized = current - TOTAL;
+
+        scrollToSlide(normalized, false);
+      }
+
+      scrollToSlide(normalized + direction, true);
+    },
+    [getNearestSlideIndex, scrollToSlide, isMobile]
+  );
+
+  /* =====================================================
+     AUTO SLIDE — EVERY 2 SECONDS
+  ===================================================== */
+
+  useEffect(() => {
+    if (isPaused || TOTAL <= 1) return;
+
+    if (reduceMotion) return;
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+
+      move(1);
+    }, AUTO_SLIDE_INTERVAL);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [isPaused, reduceMotion, move]);
+
+  /* =====================================================
+     SCROLL END HANDLER
+  ===================================================== */
+
+  useEffect(() => {
+    const container = scrollRef.current;
+
+    if (!container) return;
+
+    const handleScrollEnd = () => {
+      correctLoopPosition();
+    };
+
+    container.addEventListener(
+      "scrollend",
+      handleScrollEnd
     );
 
-  const activeTemplate = templates[activeIndex];
+    return () => {
+      container.removeEventListener(
+        "scrollend",
+        handleScrollEnd
+      );
+    };
+  }, [correctLoopPosition, isMobile]);
 
-  const activeColor =
-    selectedColors[activeTemplate.id] ||
-    activeTemplate.colors[0];
+  /* =====================================================
+     PAUSE
+  ===================================================== */
 
-  const handleColorChange = (color) => {
-    setSelectedColors((previous) => ({
-      ...previous,
-      [activeTemplate.id]: color,
-    }));
+  const pause = useCallback(() => {
+    setIsPaused(true);
+  }, []);
+
+  /* =====================================================
+     RESUME
+  ===================================================== */
+
+  const resume = useCallback(() => {
+    if (
+      pointerInsideRef.current ||
+      focusInsideRef.current ||
+      touchActiveRef.current
+    ) {
+      return;
+    }
+
+    setIsPaused(false);
+  }, []);
+
+  /* =====================================================
+     TEMPORARY PAUSE
+  ===================================================== */
+
+  const pauseTemporarily = useCallback(() => {
+    setIsPaused(true);
+
+    if (interactionTimeoutRef.current) {
+      clearTimeout(interactionTimeoutRef.current);
+    }
+
+    interactionTimeoutRef.current =
+      window.setTimeout(() => {
+        if (
+          !pointerInsideRef.current &&
+          !focusInsideRef.current &&
+          !touchActiveRef.current
+        ) {
+          setIsPaused(false);
+        }
+      }, 3500);
+  }, []);
+    useEffect(() => {
+  const container = scrollRef.current;
+
+  if (!container) return;
+
+  let previousWidth = container.clientWidth;
+
+  let frame;
+
+  const observer = new ResizeObserver(() => {
+    const width = container.clientWidth;
+
+    if (!width || width === previousWidth) return;
+
+    previousWidth = width;
+
+    window.cancelAnimationFrame(frame);
+
+    frame = window.requestAnimationFrame(() => {
+      const index = getNearestSlideIndex() % TOTAL;
+
+      scrollToSlide(TOTAL + index, false);
+    });
+  });
+
+  observer.observe(container);
+
+  return () => {
+    observer.disconnect();
+
+    window.cancelAnimationFrame(frame);
   };
+}, [getNearestSlideIndex, scrollToSlide, isMobile]);
 
-  const changeTemplate = (direction) => {
-    selectTemplate((activeIndex + direction + templates.length) % templates.length);
-  };
+  /* =====================================================
+     CLEANUP
+  ===================================================== */
 
-  const templateURL =
-    `/cv-builder/create?template=${activeTemplate.id}` +
-    `&color=${encodeURIComponent(activeColor)}`;
+  useEffect(() => {
+    return () => {
+      if (interactionTimeoutRef.current) {
+        clearTimeout(interactionTimeoutRef.current);
+      }
+
+      if (scrollEndTimeoutRef.current) {
+        clearTimeout(scrollEndTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  /* =====================================================
+     RENDER
+  ===================================================== */
 
   return (
     <section
-      id="layouts"
-      aria-labelledby="layouts-heading"
+  id="layouts"
+  aria-labelledby="layouts-heading"
+  className="
+    relative
+    w-full
+    overflow-hidden
+    bg-background
+    py-14
+    font-sans
+    sm:py-16
+    lg:py-20
+  "
+>
+      {/* ===============================================
+          SAME BACKGROUND AS COVER LETTER CAROUSEL
+      =============================================== */}
+
+
+      {/* ===============================================
+          SECTION HEADING
+      =============================================== */}
+
+   {/* ===============================================
+    ORIGINAL QORLIQ CV SECTION HEADING
+=============================================== */}
+
+<div
+  className="
+    mx-auto
+    max-w-[1440px]
+    px-5
+    sm:px-8
+    lg:px-12
+    xl:px-16
+  "
+>
+  <div
+    className="
+      grid
+      grid-cols-1
+      items-end
+      gap-6
+      lg:grid-cols-[1.3fr_0.7fr]
+      lg:gap-10
+    "
+  >
+    {/* LEFT HEADING */}
+
+    <div>
+      <motion.p
+        initial={
+          reduceMotion
+            ? false
+            : { opacity: 0, y: 15 }
+        }
+        whileInView={{
+          opacity: 1,
+          y: 0,
+        }}
+        viewport={{ once: true }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.6,
+        }}
+        className="
+          mb-5
+          font-mono
+          text-[10px]
+          uppercase
+          tracking-[0.2em]
+          text-text-muted
+          lg:mb-6
+        "
+      >
+        03 — LAYOUTS
+      </motion.p>
+
+      <h2
+        id="layouts-heading"
+        className="
+          max-w-[850px]
+          text-[clamp(3rem,6vw,6.5rem)]
+          font-semibold
+          leading-[1.03]
+          tracking-[-0.075em]
+          text-text-primary
+        "
+      >
+        <motion.span
+          initial={
+            reduceMotion
+              ? false
+              : { opacity: 0, y: 25 }
+          }
+          whileInView={{
+            opacity: 1,
+            y: 0,
+          }}
+          viewport={{ once: true }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.7,
+          }}
+          className="block"
+        >
+          A few layouts.
+        </motion.span>
+
+        <motion.span
+          initial={
+            reduceMotion
+              ? false
+              : { opacity: 0, y: 25 }
+          }
+          whileInView={{
+            opacity: 1,
+            y: 0,
+          }}
+          viewport={{ once: true }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.7,
+            delay: 0.1,
+          }}
+          className="block"
+        >
+          Each one{" "}
+          <span className="relative inline-block">
+            <span
+              className="
+                relative
+                z-10
+                font-editorial
+                font-normal
+                italic
+              "
+            >
+              considered.
+            </span>
+
+            <motion.span
+              aria-hidden="true"
+              initial={
+                reduceMotion
+                  ? false
+                  : { scaleX: 0 }
+              }
+              whileInView={{
+                scaleX: 1,
+              }}
+              viewport={{ once: true }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.7,
+                delay: 0.4,
+              }}
+              style={{
+                transformOrigin: "left",
+              }}
+              className="
+                absolute
+                bottom-[0.06em]
+                left-0
+                h-[0.27em]
+                w-full
+                bg-accent
+              "
+            />
+          </span>
+        </motion.span>
+      </h2>
+    </div>
+
+    {/* RIGHT DESCRIPTION */}
+
+    <motion.p
+      initial={
+        reduceMotion
+          ? false
+          : { opacity: 0, y: 20 }
+      }
+      whileInView={{
+        opacity: 1,
+        y: 0,
+      }}
+      viewport={{ once: true }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.65,
+        delay: 0.1,
+      }}
       className="
-        relative
-        overflow-hidden
-        bg-background
-        py-24
-        sm:py-28
-        lg:py-36
+        max-w-[390px]
+        text-[14px]
+        leading-[1.8]
+        text-text-secondary
+        sm:text-[16px]
+        lg:ml-auto
+        lg:pb-2
       "
     >
+      Pick a layout and watch your CV transform.
+      Ten carefully considered designs, each
+      created to present your experience with
+      confidence and clarity.
+    </motion.p>
+  </div>
+</div>
+
+      {/* ===============================================
+          EDGE-TO-EDGE CV CAROUSEL
+      =============================================== */}
+<div ref={viewportRef}
+  className="
+    relative
+    mt-8
+    w-full
+    sm:mt-10
+    lg:mt-7
+  "
+>
+        {isMobile ? (
+          <div
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Professional CV templates"
+            style={{ display: "grid", justifyItems: "center", width: "100%", minWidth: 0, boxSizing: "border-box", padding: "8px 0 12px", overflow: "hidden", touchAction: "pan-y" }}
+            onTouchStart={(event) => {
+              const t = event.touches[0];
+              swipeStartRef.current = { x: t.clientX, y: t.clientY };
+              touchActiveRef.current = true;
+              pause();
+            }}
+            onTouchEnd={(event) => {
+              const start = swipeStartRef.current;
+              const t = event.changedTouches[0];
+              swipeStartRef.current = null;
+              touchActiveRef.current = false;
+              if (start && t) {
+                const dx = t.clientX - start.x;
+                const dy = t.clientY - start.y;
+                if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
+              }
+              pauseTemporarily();
+            }}
+            onTouchCancel={() => { swipeStartRef.current = null; touchActiveRef.current = false; pauseTemporarily(); }}
+            onFocusCapture={() => { focusInsideRef.current = true; pause(); }}
+            onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) { focusInsideRef.current = false; resume(); } }}
+          >
+           <div
+  className="relative w-full min-w-0 overflow-hidden"
+  style={{
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    justifyItems: "center",
+  }}
+>
+  <AnimatePresence initial={false} mode="sync">
+    <motion.div
+      key={templates[activeIndex].id}
+      initial={
+        reduceMotion
+          ? false
+          : { x: "100%", opacity: 1 }
+      }
+      animate={{
+        x: "0%",
+        opacity: 1,
+      }}
+      exit={{
+        x: reduceMotion ? "0%" : "-100%",
+        opacity: 0,
+      }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.55,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      style={{
+        gridArea: "1 / 1",
+        width: "min(330px, calc(100% - 64px))",
+        minWidth: 0,
+        marginInline: "auto",
+        willChange: "transform",
+      }}
+    >
+      <CVCarouselCard
+        mobile
+        template={templates[activeIndex]}
+        selectedColor={
+          selectedColors[templates[activeIndex].id]
+        }
+        onColorChange={handleColorChange}
+      />
+    </motion.div>
+  </AnimatePresence>
+</div>
+          </div>
+      ) : (
+  <div
+    ref={scrollRef}
+          style={{ visibility: isReady ? "visible" : "hidden", scrollBehavior: "auto", scrollPaddingInline: 0 }}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Professional CV templates"
+          tabIndex={0}
+          onScroll={handleScroll}
+
+          onMouseEnter={() => {
+            if (window.matchMedia("(hover: hover)").matches) {
+              pointerInsideRef.current = true;
+              pause();
+            }
+          }}
+
+          onMouseLeave={() => {
+            pointerInsideRef.current = false;
+            resume();
+          }}
+
+          onFocusCapture={() => {
+            focusInsideRef.current = true;
+            pause();
+          }}
+
+          onBlurCapture={(event) => {
+            if (
+              !event.currentTarget.contains(
+                event.relatedTarget
+              )
+            ) {
+              focusInsideRef.current = false;
+              resume();
+            }
+          }}
+
+          onTouchStart={() => {
+            touchActiveRef.current = true;
+            pause();
+          }}
+
+          onTouchEnd={() => {
+            touchActiveRef.current = false;
+            pauseTemporarily();
+          }}
+
+          onTouchCancel={() => {
+            touchActiveRef.current = false;
+            pauseTemporarily();
+          }}
+
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget) {
+              return;
+            }
+
+            if (event.key === "ArrowRight") {
+              event.preventDefault();
+              pauseTemporarily();
+              move(1);
+            }
+
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              pauseTemporarily();
+              move(-1);
+            }
+          }}
+className="
+  relative
+  flex
+  w-full
+  min-w-0
+  items-start
+
+  gap-0
+
+  overflow-x-auto
+  overscroll-x-contain
+
+  snap-x
+  snap-mandatory
+
+  px-0
+  pb-3
+  pt-2
+
+  sm:gap-5
+  lg:gap-5
+
+  [scrollbar-width:none]
+  [&::-webkit-scrollbar]:hidden
+
+  focus-visible:outline-2
+  focus-visible:outline-accent
+"
+        >
+          {slides.map((template, index) => (
+            <div
+              key={`${template.id}-${index}`}
+              data-cv-slide
+              className="
+                box-border flex w-[300px] min-w-0 flex-none justify-center snap-start lg:w-[325px]
+              "
+            >
+              <CVCarouselCard
+                template={template}
+                selectedColor={
+                  selectedColors[template.id] ||
+                  template.colors[0]
+                }
+                onColorChange={handleColorChange}
+              />
+            </div>
+          ))}
+        </div>
+
+        )}
+
+        {/* =============================================
+            LEFT ARROW
+        ============================================= */}
+
+        <button
+          type="button"
+          aria-label="Previous CV template"
+          onClick={() => {
+            pauseTemporarily();
+            move(-1);
+          }}
+          className="
+            absolute
+            left-3
+            top-[39%]
+            z-20
+
+            flex
+            h-9
+            w-9
+            sm:h-12
+            sm:w-12
+
+            -translate-y-1/2
+
+            items-center
+            justify-center
+
+            rounded-xl
+
+            border
+            border-white/20
+
+            bg-[#07183F] dark:bg-[#16D4CF] dark:text-[#07183F] dark:hover:bg-[#35E5DF]
+
+            text-white
+
+            shadow-[0_12px_28px_rgba(7,24,63,0.16)]
+
+            backdrop-blur-sm
+
+            transition-all
+            duration-200
+
+            hover:bg-[#123653]
+
+            focus-visible:outline-2
+            focus-visible:outline-offset-2
+            focus-visible:outline-[#16D4CF]
+
+            sm:left-5
+            lg:left-7
+          "
+        >
+          <ChevronLeft
+            size={23}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </button>
+
+        {/* =============================================
+            RIGHT ARROW
+        ============================================= */}
+
+        <button
+          type="button"
+          aria-label="Next CV template"
+          onClick={() => {
+            pauseTemporarily();
+            move(1);
+          }}
+          className="
+            absolute
+            right-3
+            top-[39%]
+            z-20
+
+            flex
+            h-9
+            w-9
+            sm:h-12
+            sm:w-12
+
+            -translate-y-1/2
+
+            items-center
+            justify-center
+
+            rounded-xl
+
+            border
+            border-white/20
+
+            bg-[#07183F] dark:bg-[#16D4CF] dark:text-[#07183F] dark:hover:bg-[#35E5DF]
+
+            text-white
+
+            shadow-[0_12px_28px_rgba(7,24,63,0.16)]
+
+            backdrop-blur-sm
+
+            transition-all
+            duration-200
+
+            hover:bg-[#123653]
+
+            focus-visible:outline-2
+            focus-visible:outline-offset-2
+            focus-visible:outline-[#16D4CF]
+
+            sm:right-5
+            lg:right-7
+          "
+        >
+          <ChevronRight
+            size={23}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+
+      {/* ===============================================
+          CAROUSEL COUNTER
+      =============================================== */}
+
+      <div
+        className="
+          mt-3
+
+          flex
+          items-center
+          justify-center
+          gap-4
+        "
+      >
+        <span
+          className="
+            text-[12px]
+            font-semibold
+            tabular-nums
+            text-text-primary
+          "
+        >
+          {String(activeIndex + 1).padStart(2, "0")}
+
+          {" / "}
+
+          {String(TOTAL).padStart(2, "0")}
+        </span>
+
+        {/* PROGRESS BAR */}
+
+        <div
+          className="
+            h-[3px]
+            w-[110px]
+
+            overflow-hidden
+            rounded-full
+
+            bg-border
+          "
+        >
+          <div
+            className="
+              h-full
+              rounded-full
+
+              bg-accent
+
+              transition-[width]
+              duration-300
+            "
+            style={{
+              width: TOTAL
+                ? `${((activeIndex + 1) / TOTAL) * 100}%`
+                : "0%",
+            }}
+          />
+        </div>
+      </div>
+
+      {/* MOBILE SWIPE INSTRUCTION */}
+
+      <p
+        className="
+          mt-4
+          text-center
+
+          text-[11px]
+          font-medium
+          text-text-secondary
+
+          sm:hidden
+        "
+      >
+        Swipe to explore CV designs
+      </p>
+
+      {/* ===============================================
+          BOTTOM CTA
+      =============================================== */}
+
       <div
         className="
           mx-auto
-          max-w-[1440px]
+          mt-7
+
+          flex
+          max-w-[1200px]
+          flex-col
+
+          items-center
+          justify-between
+
+          gap-5
+
+          border-t
+          border-border
+
           px-5
+          pt-7
+
+          text-center
+
           sm:px-8
-          lg:px-12
-          xl:px-16
+
+          lg:flex-row
+          lg:text-left
         "
       >
-        {/* ============================================
-            SECTION INTRODUCTION
-        ============================================ */}
-
-        <div
+        <p
           className="
-            grid
-            grid-cols-1
-            items-end
-            gap-10
-            lg:grid-cols-[1.3fr_0.7fr]
+            text-[13px]
+            leading-[1.8]
+            text-text-secondary
           "
         >
-          <div>
-            <motion.p
-              initial={{ opacity: 0, y: 15 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="
-                mb-8
-                font-mono
-                text-[10px]
-                uppercase
-                tracking-[0.2em]
-                text-text-muted
-              "
-            >
-              03 — LAYOUTS
-            </motion.p>
+          Find the right layout for your experience
+          and create a professional CV in minutes.
+        </p>
 
-            <h2
-              id="layouts-heading"
-              className="
-                max-w-[850px]
-                text-[clamp(3rem,6vw,6.5rem)]
-                font-semibold
-                leading-[1.03]
-                tracking-[-0.075em]
-                text-text-primary
-              "
-            >
-              <motion.span
-                initial={{ opacity: 0, y: 35 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.8 }}
-                className="block"
-              >
-                A few layouts.
-              </motion.span>
-
-              <motion.span
-                initial={{ opacity: 0, y: 35 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{
-                  duration: 0.8,
-                  delay: 0.15,
-                }}
-                className="block"
-              >
-                Each one{" "}
-                <span className="relative inline-block">
-                  <span
-                    className="
-                      relative
-                      z-10
-                      font-editorial
-                      font-normal
-                      italic
-                    "
-                  >
-                    considered.
-                  </span>
-
-                  <motion.span
-                    aria-hidden="true"
-                    initial={{ scaleX: 0 }}
-                    whileInView={{ scaleX: 1 }}
-                    viewport={{ once: true }}
-                    transition={{
-                      duration: 0.8,
-                      delay: 0.65,
-                    }}
-                    style={{
-                      transformOrigin: "left",
-                    }}
-                    className="
-                      absolute
-                      bottom-[0.06em]
-                      left-0
-                      h-[0.27em]
-                      w-full
-                      bg-accent
-                    "
-                  />
-                </span>
-              </motion.span>
-            </h2>
-          </div>
-
-          <motion.p
-            initial={{ opacity: 0, y: 25 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{
-              duration: 0.75,
-              delay: 0.2,
-            }}
-            className="
-              max-w-[390px]
-              text-[16px]
-              leading-[1.85]
-              text-text-secondary
-              lg:ml-auto
-              lg:pb-2
-            "
-          >
-            Pick a layout and watch your CV transform.
-            Ten carefully considered designs, each
-            created to present your experience with
-            confidence and clarity.
-          </motion.p>
-        </div>
-
-        {/* ============================================
-            TEMPLATE INTERACTIVE AREA
-        ============================================ */}
-
-        <div
+        <Link
+          href="/cv-builder"
           className="
-            mt-16
-            grid
-            grid-cols-1
-            items-start
-            gap-8
-            lg:mt-20
-            lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]
-            lg:gap-10
-            xl:gap-16
-          "
-        >
-          {/* ========================================
-              LEFT TEMPLATE LIST
-          ======================================== */}
+            group
 
-          <motion.div
-            initial={{ opacity: 0, x: -25 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="min-w-0"
-          >
-            <p className="mb-3 hidden text-[12px] font-medium text-text-secondary lg:block">
-              Scroll to explore all {templates.length} CV layouts
-            </p>
-            <div
-              ref={templateListRef}
-              onScroll={syncTemplateFromScroll}
-              aria-label="Scroll through CV templates"
-              tabIndex={0}
-              className="
-                min-w-0 border-t border-border-strong
-                lg:flex lg:flex-col lg:gap-5
-                lg:border-t-0
-                lg:max-h-[min(680px,calc(100vh-150px))]
-                lg:overflow-y-auto lg:overscroll-contain
-                lg:scroll-smooth
-                lg:[scrollbar-width:none]
-                lg:[&::-webkit-scrollbar]:hidden
-                focus-visible:outline-2 focus-visible:outline-accent
-              "
-              style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-            >
-              {templates.map((template, index) => (
-                <div
-                  key={template.id}
-                  data-template-index={index}
-                  className="lg:shrink-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border"
-                >
-                  <TemplateSelector
-                    template={template}
-                    index={index}
-                    active={index === activeIndex}
-                    onClick={() => selectTemplate(index)}
-                  />
-                </div>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* ========================================
-              RIGHT TEMPLATE PREVIEW
-          ======================================== */}
-
-          <motion.div
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.9 }}
-            className="
-              relative
-              min-w-0
-              rounded-[20px]
-              bg-background-soft
-              p-4
-              sm:p-6
-              lg:sticky
-              lg:top-[100px]
-              lg:p-6
-            "
-          >
-            {/* PREVIEW HEADER */}
-
-            <div
-              className="
-                mb-6
-                flex
-                flex-wrap
-                items-center
-                justify-between
-                gap-4
-              "
-            >
-              <div>
-                <p
-                  className="
-                    font-mono
-                    text-[10px]
-                    uppercase
-                    tracking-[0.17em]
-                    text-text-muted
-                  "
-                >
-                  Selected Layout
-                </p>
-
-                <h3
-                  className="
-                    mt-1
-                    text-[23px]
-                    sm:text-[25px]
-                    font-semibold
-                    tracking-[-0.04em]
-                    text-text-primary
-                  "
-                >
-                  {activeTemplate.name}
-                </h3>
-              </div>
-
-              {/* NAVIGATION ARROWS */}
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => changeTemplate(-1)}
-                  aria-label="Previous template"
-                  className="
-                    flex
-                    h-10
-                    w-10
-                    items-center
-                    justify-center
-                    rounded-full
-                    border
-                    border-border
-                    bg-surface
-                    text-text-primary
-                    transition-colors
-                    hover:border-accent
-                  "
-                >
-                  <ChevronLeft size={18} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => changeTemplate(1)}
-                  aria-label="Next template"
-                  className="
-                    flex
-                    h-10
-                    w-10
-                    items-center
-                    justify-center
-                    rounded-full
-                    border
-                    border-border
-                    bg-surface
-                    text-text-primary
-                    transition-colors
-                    hover:border-accent
-                  "
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* ====================================
-                FULL CV PREVIEW
-            ==================================== */}
-
-            <div className="relative mx-auto w-full max-w-[390px] xl:max-w-[420px]">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeTemplate.id}
-                  initial={
-                    reduceMotion
-                      ? false
-                      : {
-                          opacity: 0,
-                          y: 18,
-                          scale: 0.985,
-                        }
-                  }
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                  }}
-                  exit={
-                    reduceMotion
-                      ? undefined
-                      : {
-                          opacity: 0,
-                          y: -12,
-                          scale: 0.99,
-                        }
-                  }
-                  transition={{
-                    duration: 0.35,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                >
-                  <A4Preview
-                    template={activeTemplate}
-                    color={activeColor}
-                  />
-                </motion.div>
-              </AnimatePresence>
-
-              {/* =================================
-                  CENTER FLOATING ACTION
-              ================================= */}
-
-              <div
-                className="
-                  pointer-events-none
-                  absolute
-                  inset-0
-                  z-20
-                  flex
-                  items-center
-                  justify-center
-                "
-              >
-                <motion.div
-                  animate={
-                    reduceMotion
-                      ? undefined
-                      : {
-                          y: [0, -6, 0],
-                        }
-                  }
-                  transition={{
-                    duration: 4,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className="pointer-events-auto"
-                >
-                  <Link
-                    href={templateURL}
-                    className="
-                      group
-                      inline-flex
-                      min-h-12
-                      items-center
-                      justify-center
-                      gap-2
-                      rounded-full
-                      border
-                      border-white/20
-                      bg-[#07183f]
-                      px-5
-                      py-3
-                      text-[12px]
-                      font-semibold
-                      text-white
-                      shadow-[0_10px_35px_rgba(0,0,0,0.24)]
-                      transition-all
-                      duration-300
-                      hover:scale-105
-                      hover:bg-[#102b66]
-
-                      sm:px-7
-                      sm:text-[13px]
-                    "
-                  >
-                    <Sparkles
-                      size={16}
-                      className="text-accent"
-                    />
-
-                    Use This Template
-
-                    <ArrowUpRight
-                      size={16}
-                      className="
-                        transition-transform
-                        group-hover:translate-x-0.5
-                        group-hover:-translate-y-0.5
-                      "
-                    />
-                  </Link>
-                </motion.div>
-              </div>
-            </div>
-
-            {/* ====================================
-                PREVIEW FOOTER
-            ==================================== */}
-
-            <div
-              className="
-                mt-6
-                flex
-                flex-col
-                gap-5
-                border-t
-                border-border
-                pt-5
-                sm:flex-row
-                sm:items-center
-                sm:justify-between
-              "
-            >
-              <div>
-                <p
-                  className="
-                    mb-3
-                    font-mono
-                    text-[10px]
-                    uppercase
-                    tracking-[0.14em]
-                    text-text-muted
-                  "
-                >
-                  Choose Your Colour
-                </p>
-
-                <ColorSelector
-                  template={activeTemplate}
-                  selectedColor={activeColor}
-                  onChange={handleColorChange}
-                />
-              </div>
-
-              <div
-                className="
-                  flex
-                  items-center
-                  gap-2
-                  text-[12px]
-                  text-text-secondary
-                "
-              >
-                <FileText
-                  size={16}
-                  className="text-accent"
-                />
-
-                Full A4 Preview
-              </div>
-            </div>
-          </motion.div>
-        </div>
-
-        {/* ============================================
-            BOTTOM CTA
-        ============================================ */}
-
-        <div
-          className="
-            mt-12
-            flex
-            flex-wrap
+            inline-flex
             items-center
-            justify-between
-            gap-5
-            border-t
-            border-border
-            pt-7
+            gap-2
+
+            text-[13px]
+            font-semibold
+            text-text-primary
+
+            transition-colors
+
+            hover:text-[#0E9F9B]
+
+            focus-visible:outline-2
+            focus-visible:outline-offset-4
+            focus-visible:outline-[#16D4CF]
           "
         >
-          <p className="text-[14px] text-text-secondary">
-            Looking for something different?
-            Explore our complete collection of
-            professional CV templates.
-          </p>
+          Explore All CV Templates
 
-          <Link
-            href="/cv-builder"
+          <ArrowRight
+            size={17}
             className="
-              group
-              inline-flex
-              items-center
-              gap-2
-              text-[13px]
-              font-semibold
-              text-text-primary
-              transition-colors
-              hover:text-accent
+              transition-transform
+              group-hover:translate-x-1
             "
-          >
-            Explore All Templates
-
-            <ArrowUpRight
-              size={17}
-              className="
-                transition-transform
-                group-hover:translate-x-1
-              "
-            />
-          </Link>
-        </div>
+          />
+        </Link>
       </div>
     </section>
   );

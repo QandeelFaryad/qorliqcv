@@ -22,36 +22,35 @@ import {
 ========================================================= */
 
 const faqs = [
-{
-  id: "faq-1",
-  question: "How does QORLIQ CV work?",
-  answer:
-    "Creating your professional CV is simple. Choose a template, enter your details, and customize your CV with a live preview. Once you're happy with your CV, select a plan and complete your payment to download it in PDF or Word format.",
-},
+  {
+    id: "faq-1",
+    question: "How does QORLIQ CV work?",
+    answer:
+      "QORLIQ CV helps you create professional CVs and cover letters in a few simple steps. Choose a template, enter your details, and personalize your content using our easy-to-use editor. Review your document with a live preview, select the appropriate plan, and complete your payment to download your finished document in an available format.",
+  },
   {
     id: "faq-2",
-    question:
-      "Will recruiters’ software be able to read my CV?",
+    question: "Are QORLIQ CV templates ATS-friendly?",
     answer:
-      "Yes. QORLIQ CV templates are designed with applicant tracking systems in mind. They use clear section headings, readable typography, selectable text, and a structured reading order to help recruitment software process your information.",
+      "QORLIQ CV offers professional CV and cover letter templates designed with readability and applicant tracking systems in mind. Our designs prioritize clear formatting, readable typography, structured content, and professional layouts. However, compatibility may vary depending on the template, file format, and recruitment software used.",
   },
   {
     id: "faq-3",
-    question: "Can I import my existing CV?",
+    question: "Can I import my existing CV or create a cover letter?",
     answer:
-      "Yes. Upload your existing CV in PDF, DOC, DOCX, or TXT format. QORLIQ CV will extract the available information and help you organize it into your selected template. You can review and edit everything before exporting.",
+      "Yes. You can upload an existing CV in PDF, DOC, DOCX, or TXT format and review the extracted information in the CV Builder. You can also create a personalized cover letter by choosing a design and entering your professional experience, skills, and target job details. You can review and edit your content before downloading.",
   },
   {
     id: "faq-4",
-    question: "Can I keep more than one version?",
+    question: "Can I create multiple CVs and cover letters?",
     answer:
-      "Yes. You can create multiple CVs and tailor each version to a specific job or industry. Your saved CVs can be managed from your dashboard, subject to your plan's access conditions.",
+      "Yes. You can create different versions of your CV and cover letters for specific jobs, companies, or industries. This allows you to tailor your applications to different opportunities. Saving, editing, and downloading documents are subject to your selected plan's access conditions and applicable limits.",
   },
   {
     id: "faq-5",
-    question: "Who can see my CV?",
+    question: "Are my CVs and cover letters private and secure?",
     answer:
-      "Your CV is associated with your account and is not publicly displayed by default. You control the information you enter and the documents you choose to download or share.",
+      "Your CVs, cover letters, and personal information are associated with your account and are not publicly displayed by default. You control the information you provide and the documents you choose to download or share. For more information about how your data is handled, please review our Privacy Policy.",
   },
 ];
 

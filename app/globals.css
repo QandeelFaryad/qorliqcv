@@ -197,6 +197,83 @@ select {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
+
+/* =========================================
+   QORLIQ UI DESIGN SYSTEM
+   Homepage heading language is the reference.
+========================================= */
+
+:root {
+  --heading-h1-size: clamp(2.6rem, 5.2vw, 5.5rem);
+  --heading-h1-sm-size: clamp(3.2rem, 5.5vw, 5.8rem);
+  --heading-h2-size: clamp(2.75rem, 5vw, 5.5rem);
+  --heading-h3-size: clamp(1.625rem, 2.5vw, 2.125rem);
+  --heading-weight: 600;
+  --heading-line-height: 1.1;
+  --heading-tracking: -0.055em;
+  --control-radius: 12px;
+  --card-radius: 20px;
+}
+
+.site-ui :where(h1) {
+  font-family: var(--font-rubik), Arial, sans-serif;
+  font-size: var(--heading-h1-size);
+  font-weight: var(--heading-weight);
+  line-height: 1.12;
+  letter-spacing: var(--heading-tracking);
+}
+
+.site-ui :where(h2) {
+  font-family: var(--font-rubik), Arial, sans-serif;
+  font-size: var(--heading-h2-size);
+  font-weight: var(--heading-weight);
+  line-height: 1.05;
+  letter-spacing: var(--heading-tracking);
+}
+
+.site-ui :where(h3) {
+  font-family: var(--font-rubik), Arial, sans-serif;
+  font-size: var(--heading-h3-size);
+  font-weight: var(--heading-weight);
+  line-height: 1.16;
+  letter-spacing: -0.045em;
+}
+
+.site-ui :where(h4) {
+  font-family: var(--font-rubik), Arial, sans-serif;
+  font-size: clamp(1.125rem, 1.5vw, 1.25rem);
+  font-weight: var(--heading-weight);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+
+.site-ui :where(h5, h6) {
+  font-family: var(--font-rubik), Arial, sans-serif;
+  font-size: 1rem;
+  font-weight: var(--heading-weight);
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+
+.site-ui :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+  border-radius: var(--control-radius);
+}
+
+/* Rendered CV and cover-letter documents keep their document-specific typography. */
+.site-ui :is(.cv-a4-template, .cover-letter-document, .cv-document-preview) :where(h1, h2, h3, h4, h5, h6),
+.qorliq-builder .builder-preview :where(h1, h2, h3, h4, h5, h6) {
+  font-family: inherit;
+  font-size: revert;
+  font-weight: revert;
+  line-height: revert;
+  letter-spacing: revert;
+}
+
+.site-ui :is(.cv-a4-template, .cover-letter-document, .cv-document-preview) :where(p),
+.qorliq-builder .builder-preview :where(p) {
+  font-family: inherit;
+  line-height: revert;
+}
 /* =========================================
    PARTNERS MARQUEE
 ========================================= */

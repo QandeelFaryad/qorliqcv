@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
 import HeaderLogo from "./HeaderLogo";
 
 import {
@@ -15,8 +16,18 @@ import {
   ArrowRight,
   ArrowUp,
   MessageCircle,
-  FileSearch,
+  Mail,
 } from "lucide-react";
+
+/* =========================================================
+   FOOTER CONFIGURATION
+========================================================= */
+
+const SUPPORT_EMAIL = "support@qorliqcv.com";
+
+const COMPANY_NAME = "QORLIQ CV";
+
+const ease = [0.22, 1, 0.36, 1];
 
 /* =========================================================
    FOOTER NAVIGATION
@@ -27,14 +38,35 @@ const footerLinks = [
     title: "Product",
     links: [
       {
+        label: "CV Builder",
+        href: "/cv-builder",
+      },
+      {
         label: "CV Templates",
         href: "/#layouts",
       },
       {
+        label: "Cover Letter Builder",
+        href: "/cover-letter",
+      },
+      {
+        label: "Cover Letter Templates",
+        href: "/cover-letter#cover-letter-templates",
+      },
+      {
         label: "ATS Checker",
         href: "/ats-checker",
-    
       },
+      {
+        label: "Pricing & Plans",
+        href: "/pricing",
+      },
+    ],
+  },
+
+  {
+    title: "Resources",
+    links: [
       {
         label: "Features",
         href: "/#features",
@@ -47,13 +79,6 @@ const footerLinks = [
         label: "FAQs",
         href: "/#faq",
       },
-    ],
-  },
-
-  {
-    title: "Company",
-    links: [
-    
       {
         label: "Contact Us",
         href: "/contact",
@@ -89,56 +114,42 @@ const footerLinks = [
 ];
 
 /* =========================================================
-   ANIMATION SETTINGS
-========================================================= */
-
-const ease = [0.22, 1, 0.36, 1];
-
-/* =========================================================
    FOOTER COLUMN
 ========================================================= */
 
-function FooterColumn({
-  title,
-  links,
-  activeLink,
-  pathname,
-}) {
+function FooterColumn({ title, links, activeLink, pathname }) {
   return (
     <div className="min-w-0">
-      {/* COLUMN HEADING */}
-
       <h3
         className="
-          mb-5
-          text-[11px]
-          font-bold
+          mb-4
+          !text-[12px]
+          font-semibold
           uppercase
-          tracking-[0.16em]
+          tracking-[0.12em]
           text-text-primary
-          sm:mb-6
-          sm:text-[12px]
+          sm:mb-5
+          sm:!text-[13px]
         "
       >
         {title}
       </h3>
 
-      {/* NAVIGATION LINKS */}
-
-      <ul className="space-y-2 sm:space-y-3">
+      <ul className="space-y-1.5 sm:space-y-2">
         {links.map((link) => {
           const isActive = activeLink === link.href;
-          const Icon = link.icon;
 
           const isHashLink = link.href.includes("#");
 
+          const linkPath = link.href.split("#")[0];
+
           const LinkComponent =
-            isHashLink && pathname === "/"
+            isHashLink && pathname === linkPath
               ? "a"
               : Link;
 
           return (
-            <li key={link.href}>
+         <li key={`${title}-${link.label}-${link.href}`}>
               <LinkComponent
                 href={link.href}
                 aria-current={
@@ -151,68 +162,40 @@ function FooterColumn({
                 className={`
                   group
                   inline-flex
-                  min-h-10
+                  min-h-9
                   items-center
                   gap-1.5
                   rounded-sm
-
                   text-[13px]
-                  font-medium
+                  font-normal
                   leading-relaxed
-
                   transition-colors
-                  duration-300
-
-                  active:text-accent
-
+                  duration-200
                   focus-visible:outline-2
                   focus-visible:outline-offset-4
                   focus-visible:outline-accent
-
                   sm:min-h-8
                   sm:text-[14px]
 
-                ${
-  isActive
-    ? "text-accent"
-    : "text-text-secondary hover:text-accent"
-}
+                  ${
+                    isActive
+                      ? "text-accent"
+                      : "text-text-secondary hover:text-accent"
+                  }
                 `}
               >
-                {/* OPTIONAL ICON */}
-
-                {Icon && (
-                  <Icon
-                    size={15}
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                    className="
-                      shrink-0
-                      transition-transform
-                      duration-300
-                      group-hover:scale-110
-                    "
-                  />
-                )}
-
-                {/* LINK LABEL */}
-
                 <span
                   className={`
                     relative
-
                     after:absolute
-                    after:-bottom-1
+                    after:-bottom-0.5
                     after:left-0
-                    after:h-[2px]
+                    after:h-px
                     after:rounded-full
                     after:bg-accent
-
                     after:transition-all
                     after:duration-300
-
                     group-hover:after:w-full
-                    group-focus-visible:after:w-full
 
                     ${
                       isActive
@@ -224,21 +207,16 @@ function FooterColumn({
                   {link.label}
                 </span>
 
-                {/* ARROW ICON */}
-
                 <ArrowUpRight
-                  size={14}
+                  size={13}
                   strokeWidth={1.8}
                   aria-hidden="true"
                   className={`
                     shrink-0
                     transition-all
-                    duration-300
-
+                    duration-200
                     group-hover:translate-x-0
                     group-hover:opacity-100
-
-                    group-focus-visible:translate-x-0
                     group-focus-visible:opacity-100
 
                     ${
@@ -258,11 +236,55 @@ function FooterColumn({
 }
 
 /* =========================================================
+   BRAND ACTION LINK
+========================================================= */
+
+function BrandActionLink({ href, children }) {
+  return (
+    <Link
+      href={href}
+      className="
+        group
+        inline-flex
+        min-h-9
+        items-center
+        gap-2
+        rounded-sm
+        text-[13px]
+        font-semibold
+        text-text-primary
+        transition-colors
+        duration-200
+        hover:text-accent
+        focus-visible:outline-2
+        focus-visible:outline-offset-4
+        focus-visible:outline-accent
+        sm:text-[14px]
+      "
+    >
+      <span>{children}</span>
+
+      <ArrowRight
+        size={15}
+        strokeWidth={1.9}
+        aria-hidden="true"
+        className="
+          transition-transform
+          duration-200
+          motion-safe:group-hover:translate-x-1
+        "
+      />
+    </Link>
+  );
+}
+
+/* =========================================================
    MAIN FOOTER
 ========================================================= */
 
 export default function Footer() {
   const pathname = usePathname();
+
   const reduceMotion = useReducedMotion();
 
   const [currentHash, setCurrentHash] = useState("");
@@ -289,10 +311,7 @@ export default function Footer() {
     };
   }, [pathname]);
 
-  const activeLink =
-    pathname === "/"
-      ? `/${currentHash}`
-      : pathname;
+  const activeLink = `${pathname}${currentHash}`;
 
   /* =======================================================
      BACK TO TOP
@@ -322,7 +341,7 @@ export default function Footer() {
   const fadeUp = {
     hidden: {
       opacity: reduceMotion ? 1 : 0,
-      y: reduceMotion ? 0 : 20,
+      y: reduceMotion ? 0 : 16,
     },
 
     visible: {
@@ -340,13 +359,10 @@ export default function Footer() {
         border-t
         border-border
         bg-background
+        font-sans
         text-text-primary
       "
     >
-      {/* ===================================================
-          MAIN CONTAINER
-      =================================================== */}
-
       <div
         className="
           mx-auto
@@ -358,9 +374,9 @@ export default function Footer() {
           xl:px-16
         "
       >
-        {/* =================================================
+        {/* ===============================================
             MAIN FOOTER CONTENT
-        ================================================= */}
+        =============================================== */}
 
         <motion.div
           initial="hidden"
@@ -372,35 +388,32 @@ export default function Footer() {
           className="
             grid
             grid-cols-1
-            gap-12
-            pb-12
-            pt-14
-
-            sm:gap-14
-            sm:pb-14
-            sm:pt-20
-
-            lg:grid-cols-[0.9fr_1.2fr]
-            lg:gap-16
-            lg:pb-16
-            lg:pt-24
-
-            xl:gap-24
+            gap-9
+            pb-9
+            pt-10
+            sm:gap-10
+            sm:pb-10
+            sm:pt-12
+            lg:grid-cols-[1fr_1.4fr]
+            lg:gap-14
+            lg:pb-12
+            lg:pt-14
+            xl:gap-20
           "
         >
-          {/* ===============================================
+          {/* =============================================
               BRAND SECTION
-          =============================================== */}
+          ============================================= */}
 
           <motion.div
             variants={fadeUp}
             transition={{
-              duration: reduceMotion ? 0 : 0.7,
+              duration: reduceMotion ? 0 : 0.6,
               ease,
             }}
             className="
               flex
-              max-w-[440px]
+              max-w-[460px]
               flex-col
               items-start
             "
@@ -413,121 +426,112 @@ export default function Footer() {
 
             <p
               className="
-                mt-5
-                max-w-[410px]
-
+                mt-4
+                max-w-[440px]
                 text-[14px]
                 font-normal
-                leading-[1.85]
+                leading-[1.75]
                 tracking-[-0.01em]
                 text-text-secondary
-
-                sm:mt-6
                 sm:text-[15px]
               "
             >
-              Build a CV that makes a lasting impression.
-              Create professional, ATS-friendly CVs with
-              modern templates and easy-to-use editing tools.
+              QORLIQ CV helps job seekers stand out in
+              today's competitive job market. Create
+              professional CVs and personalized cover
+              letters that showcase your experience,
+              highlight your strengths, and support
+              your next career opportunity.
             </p>
 
-            {/* CREATE CV LINK */}
+            {/* SUBSCRIPTION INFORMATION */}
+
+            <p
+              className="
+                mt-3
+                max-w-[440px]
+                text-[12px]
+                font-normal
+                leading-[1.8]
+                text-text-muted
+                sm:text-[13px]
+              "
+            >
+              QORLIQ CV offers one-time access and
+              subscription-based services. Recurring
+              subscription plans renew automatically
+              unless cancelled. One-time access plans
+              do not renew automatically. Applicable
+              prices, billing intervals, and access
+              conditions are displayed before payment.
+              You can manage or cancel your subscription
+              through your account settings or by
+              contacting our support team.
+            </p>
+
+            {/* SUBSCRIPTION TERMS LINK */}
 
             <Link
-              href="/cv-builder"
-              aria-current={
-                pathname === "/cv-builder"
-                  ? "page"
-                  : undefined
-              }
-              className={`
-                group
-                mt-6
-                inline-flex
-                min-h-10
-                items-center
-                gap-2
-                rounded-sm
-
-                text-[14px]
-                font-semibold
-
+              href="/subscription-terms"
+              className="
+                mt-2
+                text-[12px]
+                font-medium
+                text-text-secondary
+                underline
+                decoration-border
+                underline-offset-4
                 transition-colors
-                duration-300
-
-           
-
-                focus-visible:outline-2
-                focus-visible:outline-offset-4
-                focus-visible:outline-accent
-${
-  pathname === "/cv-builder"
-    ? "text-accent"
-    : "text-text-primary"
-}
-              `}
+                hover:text-accent
+                sm:text-[13px]
+              "
             >
-              <span
-                className={`
-                  relative
-
-                  after:absolute
-                  after:-bottom-1
-                  after:left-0
-                  after:h-[2px]
-                  after:rounded-full
-                  after:bg-accent
-
-                  after:transition-all
-                  after:duration-300
-
-                  group-hover:after:w-full
-
-                  ${
-                    pathname === "/cv-builder"
-                      ? "after:w-full"
-                      : "after:w-0"
-                  }
-                `}
-              >
-                Start Building Your CV
-              </span>
-
-              <ArrowRight
-                size={17}
-                strokeWidth={1.9}
-                aria-hidden="true"
-                className="
-                  transition-transform
-                  duration-300
-                  group-hover:translate-x-1
-                "
-              />
+              Learn more about our subscription terms.
             </Link>
+
+            {/* BRAND ACTIONS */}
+
+            <div
+              className="
+                mt-4
+                flex
+                flex-wrap
+                items-center
+                gap-x-6
+                gap-y-1
+              "
+            >
+              <BrandActionLink href="/cv-builder">
+                Build Your CV
+              </BrandActionLink>
+
+              <BrandActionLink href="/cover-letter">
+                Create Cover Letter
+              </BrandActionLink>
+            </div>
           </motion.div>
 
-          {/* ===============================================
+          {/* =============================================
               NAVIGATION COLUMNS
-          =============================================== */}
+          ============================================= */}
 
           <motion.nav
             aria-label="Footer navigation"
             variants={fadeUp}
             transition={{
-              duration: reduceMotion ? 0 : 0.7,
+              duration: reduceMotion ? 0 : 0.6,
               delay: reduceMotion ? 0 : 0.1,
               ease,
             }}
             className="
               grid
               grid-cols-2
+              content-start
               gap-x-5
-              gap-y-10
-
+              gap-y-7
               sm:grid-cols-3
-              sm:gap-x-8
-
-              xl:gap-x-12
+              sm:gap-x-7
+              xl:gap-x-10
             "
           >
             {footerLinks.map((group) => (
@@ -542,15 +546,15 @@ ${
           </motion.nav>
         </motion.div>
 
-        {/* =================================================
-            GET IN TOUCH SECTION
-        ================================================= */}
+        {/* ===============================================
+            CONTACT SUPPORT SECTION
+        =============================================== */}
 
         <motion.section
           aria-labelledby="footer-contact-heading"
           initial={{
             opacity: reduceMotion ? 1 : 0,
-            y: reduceMotion ? 0 : 16,
+            y: reduceMotion ? 0 : 12,
           }}
           whileInView={{
             opacity: 1,
@@ -561,7 +565,7 @@ ${
             amount: 0.15,
           }}
           transition={{
-            duration: reduceMotion ? 0 : 0.65,
+            duration: reduceMotion ? 0 : 0.55,
             ease,
           }}
           className="
@@ -572,19 +576,14 @@ ${
             border
             border-border
             bg-background-soft
-
             px-5
-            py-6
-
-            sm:rounded-3xl
-            sm:px-8
-            sm:py-7
-
-            lg:px-10
-            lg:py-8
+            py-5
+            sm:px-7
+            sm:py-6
+            lg:px-8
           "
         >
-          {/* SOFT BACKGROUND GLOW */}
+          {/* BACKGROUND GLOW */}
 
           <div
             aria-hidden="true"
@@ -608,8 +607,7 @@ ${
               flex-col
               items-start
               justify-between
-              gap-6
-
+              gap-5
               sm:flex-row
               sm:items-center
               sm:gap-8
@@ -621,14 +619,11 @@ ${
               className="
                 flex
                 items-start
-                gap-4
-
+                gap-3.5
                 sm:items-center
-                sm:gap-5
+                sm:gap-4
               "
             >
-              {/* CONTACT ICON */}
-
               <div
                 className="
                   flex
@@ -637,56 +632,51 @@ ${
                   shrink-0
                   items-center
                   justify-center
-
-                  rounded-2xl
+                  rounded-xl
                   border
                   border-border
                   bg-surface
                   text-text-primary
                   shadow-sm
-
-                  sm:h-14
-                  sm:w-14
+                  sm:h-12
+                  sm:w-12
                 "
               >
                 <MessageCircle
-                  size={24}
+                  size={22}
                   strokeWidth={1.7}
                   aria-hidden="true"
                 />
               </div>
 
-              {/* CONTACT TEXT */}
-
               <div>
                 <h2
                   id="footer-contact-heading"
                   className="
-                    text-[18px]
+                    !text-[16px]
                     font-semibold
                     leading-tight
-                    tracking-[-0.035em]
+                    tracking-[-0.025em]
                     text-text-primary
-
-                    sm:text-[21px]
+                    sm:!text-[19px]
                   "
                 >
-                  Get in touch
+                  How can we help you?
                 </h2>
 
                 <p
                   className="
-                    mt-2
-                    max-w-[460px]
-                    text-[13px]
+                    mt-1.5
+                    max-w-[560px]
+                    text-[12px]
                     leading-relaxed
                     text-text-secondary
-
-                    sm:text-[14px]
+                    sm:text-[13px]
                   "
                 >
-                  Have a question about your CV, account
-                  or subscription? Our team is here to help.
+                  Need assistance with your CV, cover
+                  letter, account, payment or subscription?
+                  Our support team is here to help.
                 </p>
               </div>
             </div>
@@ -695,75 +685,45 @@ ${
 
             <Link
               href="/contact"
-              aria-current={
-                pathname === "/contact"
-                  ? "page"
-                  : undefined
-              }
-              className={`
+              className="
                 group
                 inline-flex
-                h-12
+                h-11
                 w-full
                 shrink-0
                 items-center
                 justify-center
-                gap-2.5
-
+                gap-2
                 whitespace-nowrap
                 rounded-xl
-                px-6
-
+                bg-[#07183f]
+                px-5
                 text-[13px]
                 font-semibold
-                tracking-[-0.01em]
-
+                text-white
                 shadow-sm
                 transition-all
-                duration-300
-
+                duration-200
+                hover:bg-[#102b66]
                 hover:shadow-md
-                motion-safe:hover:-translate-y-0.5
-
                 focus-visible:outline-2
                 focus-visible:outline-offset-4
                 focus-visible:outline-accent
-
                 sm:w-auto
-                sm:text-[14px]
-
-                ${
-                  pathname === "/contact"
-                    ? `
-                      bg-[#08775c]
-                      text-white
-                      dark:bg-accent
-                      dark:text-[#061747]
-                      ring-2
-                      ring-accent/30
-                    `
-                    : `
-                      bg-[#07183f]
-                      text-white
-                      hover:bg-[#102b66]
-
-                      dark:bg-accent
-                      dark:text-[#061747]
-                      dark:hover:bg-accent-hover
-                    `
-                }
-              `}
+                dark:bg-accent
+                dark:text-[#061747]
+                dark:hover:bg-accent-hover
+              "
             >
-              <span>Contact our team</span>
+              <span>Contact Support</span>
 
               <ArrowUpRight
-                size={17}
+                size={16}
                 strokeWidth={1.9}
                 aria-hidden="true"
                 className="
                   transition-transform
-                  duration-300
-
+                  duration-200
                   motion-safe:group-hover:translate-x-0.5
                   motion-safe:group-hover:-translate-y-0.5
                 "
@@ -772,17 +732,16 @@ ${
           </div>
         </motion.section>
 
-        {/* =================================================
-            COPYRIGHT SECTION
-        ================================================= */}
+        {/* ===============================================
+            COPYRIGHT & CONTACT DETAILS
+        =============================================== */}
 
         <div
           className="
-            mt-10
+            mt-7
             border-t
             border-border
-
-            sm:mt-14
+            sm:mt-9
           "
         >
           <div
@@ -792,46 +751,68 @@ ${
               items-start
               justify-between
               gap-5
-              py-6
-
+              py-5
               sm:flex-row
               sm:items-center
               sm:gap-6
-              sm:py-7
+              sm:py-6
             "
           >
-            {/* COPYRIGHT */}
+            {/* COPYRIGHT INFORMATION */}
 
-            <div
-              className="
-                flex
-                flex-col
-                gap-1.5
-              "
-            >
+            <div className="flex flex-col gap-2">
               <p
                 className="
                   text-[12px]
                   font-medium
                   leading-relaxed
                   text-text-secondary
-
                   sm:text-[13px]
                 "
               >
-                © {new Date().getFullYear()} QORLIQ CV.
-                All rights reserved.
+                © {new Date().getFullYear()}. {COMPANY_NAME}.
+                All Rights Reserved.
               </p>
 
-              <p
+              {/* SUPPORT EMAIL */}
+
+              <div
                 className="
+                  flex
+                  flex-wrap
+                  items-center
+                  gap-1.5
                   text-[12px]
                   leading-relaxed
                   text-text-muted
+                  sm:text-[13px]
                 "
               >
-                Built for ambition. Designed for opportunity.
-              </p>
+                <Mail
+                  size={14}
+                  strokeWidth={1.7}
+                  aria-hidden="true"
+                  className="shrink-0"
+                />
+
+                <span>Email:</span>
+
+                <a
+                  href={`mailto:${SUPPORT_EMAIL}`}
+                  className="
+                    break-all
+                    font-medium
+                    text-text-secondary
+                    transition-colors
+                    duration-200
+                    hover:text-accent
+                    hover:underline
+                    underline-offset-4
+                  "
+                >
+                  {SUPPORT_EMAIL}
+                </a>
+              </div>
             </div>
 
             {/* BACK TO TOP BUTTON */}
@@ -843,23 +824,21 @@ ${
               className="
                 group
                 inline-flex
+                shrink-0
                 cursor-pointer
                 items-center
-                gap-3
+                gap-2.5
                 rounded-xl
-
-                text-[13px]
+                text-[12px]
                 font-medium
                 text-text-secondary
-
                 transition-colors
-                duration-300
-
+                duration-200
                 hover:text-text-primary
-
                 focus-visible:outline-2
                 focus-visible:outline-offset-4
                 focus-visible:outline-accent
+                sm:text-[13px]
               "
             >
               <span>Back to top</span>
@@ -867,33 +846,30 @@ ${
               <span
                 className="
                   flex
-                  h-11
-                  w-11
+                  h-10
+                  w-10
                   items-center
                   justify-center
-
                   rounded-xl
                   border
                   border-border
                   bg-surface
                   text-text-primary
-
                   transition-all
-                  duration-300
-
+                  duration-200
                   group-hover:border-accent
                   group-hover:bg-accent
                   group-hover:text-[#061747]
                 "
               >
                 <ArrowUp
-                  size={18}
+                  size={17}
                   strokeWidth={1.9}
                   aria-hidden="true"
                   className="
                     transition-transform
-                    duration-300
-                    motion-safe:group-hover:-translate-y-1
+                    duration-200
+                    motion-safe:group-hover:-translate-y-0.5
                   "
                 />
               </span>

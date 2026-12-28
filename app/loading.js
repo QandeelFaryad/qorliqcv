@@ -459,42 +459,42 @@ export default function Loading() {
 
         {/* LOADER TEXT */}
 
-        <div
-          className="
-            flex
-            flex-col
-            items-center
-            justify-center
-            text-center
-          "
-        >
-          <h2
-            className="
-              m-0
-              text-[20px]
-              font-semibold
-              leading-[1.35]
-              tracking-[-0.035em]
-              text-[#090f4c]
-              sm:text-[22px]
-            "
-          >
-            Getting things ready
-          </h2>
+      <div
+  className="
+    flex
+    flex-col
+    items-center
+    justify-center
+    text-center
+  "
+>
+  <h2
+    className="
+      m-0
+      !text-[14px]
+      sm:!text-[18px]
+      font-semibold
+      leading-[1.35]
+      tracking-[-0.035em]
+      text-[#090f4c]
+    "
+  >
+    Getting things ready
+  </h2>
 
-          <p
-            className="
-              mt-2
-              text-[13px]
-              font-normal
-              leading-[1.6]
-              text-[#738095]
-              sm:text-[14px]
-            "
-          >
-            Your next chapter starts here.
-          </p>
-        </div>
+  <p
+    className="
+      mt-2
+      text-[13px]
+      font-normal
+      leading-[1.6]
+      text-[#738095]
+      sm:text-[14px]
+    "
+  >
+    Your next chapter starts here.
+  </p>
+</div>
       </div>
     </div>
   );

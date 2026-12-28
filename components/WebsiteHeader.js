@@ -3,6 +3,7 @@
 import Image from "next/image";
 import HeaderLogo from "./HeaderLogo";
 import Link from "next/link";
+import { flushSync } from "react-dom";
 
 import {
   ArrowUpRight,
@@ -181,6 +182,13 @@ function UserAvatarMenu({
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
 
+    const mobileInitials = userName
+  .trim()
+  .replace(/\s+/g, "")
+  .slice(0, 2)
+  .toUpperCase();
+    
+
   /* ================================================
      CLOSE ON ROUTE CHANGE
   ================================================ */
@@ -265,100 +273,138 @@ function UserAvatarMenu({
           AVATAR BUTTON
       ============================================ */}
 
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-label="Open account menu"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls="qorliq-account-menu"
-        onClick={() => setOpen((prev) => !prev)}
-        className={`
-          group
-          flex h-12 items-center gap-2 sm:h-13
-          rounded-full
-          border
-          py-1 pl-1 pr-2.5 sm:pr-3
+   {/* ============================================
+    AVATAR BUTTON
+============================================ */}
 
-          transition-all duration-300
+<button
+  ref={buttonRef}
+  type="button"
+  aria-label="Open account menu"
+  aria-haspopup="menu"
+  aria-expanded={open}
+  aria-controls="qorliq-account-menu"
+  onClick={() => setOpen((prev) => !prev)}
+  className={`
+    group
+    flex items-center justify-center
 
-          hover:border-accent
-          hover:bg-background-soft
+    h-10 w-10
+    md:h-13 md:w-auto
 
-          focus-visible:outline-none
-          focus-visible:ring-2
-          focus-visible:ring-accent
+    gap-0 md:gap-2
 
-          ${
-            open
-              ? "border-accent bg-background-soft"
-              : "border-border bg-surface"
-          }
-        `}
-      >
-        {/* AVATAR */}
+    rounded-full
+    border
 
-        <span
-          className="
-            relative
-            flex h-9 w-9 shrink-0 sm:h-10 sm:w-10
-            items-center justify-center
-            overflow-hidden
-            rounded-full
-            bg-accent/15
-            text-[12px]
-            font-bold
-            text-text-primary
-            ring-1 ring-border
-          "
-        >
-          {userImage ? (
-            <Image
-              src={userImage}
-              alt=""
-              fill
-              sizes="40px"
-              unoptimized
-              className="object-cover"
-            />
-          ) : (
-            <span aria-hidden="true">
-              {initials || (
-                <UserRound size={17} />
-              )}
-            </span>
-          )}
-        </span>
+    p-0
+    md:py-1 md:pl-1 md:pr-3
 
-        {/* DESKTOP NAME */}
+    transition-all duration-300
 
-        <span
-          className="
-            hidden max-w-[130px]
-            truncate
-            text-[14px]
-            font-semibold
-            text-text-primary
-            xl:block
-          "
-        >
-          {userName.split(" ")[0]}
-        </span>
+    hover:border-accent
+    hover:bg-background-soft
 
-        {/* DROPDOWN ARROW */}
+    focus-visible:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-accent
 
-        <ChevronDown
-          size={15}
-          strokeWidth={1.8}
-          aria-hidden="true"
-          className={`
-            text-text-secondary
-            transition-transform duration-300
+    ${
+      open
+        ? "border-accent bg-background-soft"
+        : "border-border bg-surface"
+    }
+  `}
+>
+  {/* MOBILE — ONLY FIRST TWO LETTERS */}
 
-            ${open ? "rotate-180" : ""}
-          `}
-        />
-      </button>
+  <span
+    aria-hidden="true"
+    className="
+      flex md:hidden
+      h-full w-full
+      items-center justify-center
+      rounded-full
+      bg-accent/15
+      text-[13px]
+      font-bold
+      uppercase
+      tracking-wide
+      text-text-primary
+      transition-colors duration-300
+      group-hover:bg-accent/25
+    "
+  >
+    {mobileInitials || (
+      <UserRound size={17} />
+    )}
+  </span>
+
+  {/* DESKTOP — ORIGINAL AVATAR */}
+
+  <span
+    className="
+      relative
+      hidden md:flex
+      h-10 w-10 shrink-0
+      items-center justify-center
+      overflow-hidden
+      rounded-full
+      bg-accent/15
+      text-[12px]
+      font-bold
+      text-text-primary
+      ring-1 ring-border
+    "
+  >
+    {userImage ? (
+      <Image
+        src={userImage}
+        alt=""
+        fill
+        sizes="40px"
+        unoptimized
+        className="object-cover"
+      />
+    ) : (
+      <span aria-hidden="true">
+        {initials || (
+          <UserRound size={17} />
+        )}
+      </span>
+    )}
+  </span>
+
+  {/* DESKTOP NAME */}
+
+  <span
+    className="
+      hidden max-w-[130px]
+      truncate
+      text-[14px]
+      font-semibold
+      text-text-primary
+      xl:block
+    "
+  >
+    {userName.split(" ")[0]}
+  </span>
+
+  {/* DESKTOP DROPDOWN ARROW */}
+
+  <ChevronDown
+    size={15}
+    strokeWidth={1.8}
+    aria-hidden="true"
+    className={`
+      hidden md:block
+      text-text-secondary
+      transition-transform duration-300
+
+      ${open ? "rotate-180" : ""}
+    `}
+  />
+</button>
 
       {/* ============================================
           DROPDOWN
@@ -694,6 +740,7 @@ export default function WebsiteHeader() {
 
   const [mounted, setMounted] =
     useState(false);
+    const themeTransitionRef = useRef(false);
 
   const [mobileOpen, setMobileOpen] =
     useState(false);
@@ -722,60 +769,175 @@ export default function WebsiteHeader() {
   /* ================================================
      THEME INITIALIZATION
   ================================================ */
+/* ================================================
+   THEME INITIALIZATION
+================================================ */
 
-  useEffect(() => {
+useEffect(() => {
+  const root = document.documentElement;
+
+  let initialTheme = "light";
+
+  try {
     const savedTheme = localStorage.getItem(
       "qorliq-theme"
     );
 
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    ).matches;
+    initialTheme =
+      savedTheme === "dark" ? "dark" : "light";
+  } catch {
+    initialTheme = "light";
+  }
 
-    const initialTheme =
-      savedTheme === "dark" ||
-      savedTheme === "light"
-        ? savedTheme
-        : prefersDark
-          ? "dark"
-          : "light";
+  root.classList.toggle(
+    "dark",
+    initialTheme === "dark"
+  );
 
-    document.documentElement.classList.toggle(
-      "dark",
-      initialTheme === "dark"
-    );
+  root.setAttribute(
+    "data-theme",
+    initialTheme
+  );
 
-    document.documentElement.style.colorScheme =
-      initialTheme;
+  root.style.colorScheme = initialTheme;
 
-    setTheme(initialTheme);
+  setTheme(initialTheme);
+  setMounted(true);
+}, []);
 
-    setMounted(true);
-  }, []);
+/* ================================================
+   PREMIUM CIRCULAR INK THEME TRANSITION
+================================================ */
+
+const toggleTheme = async (event) => {
+  if (themeTransitionRef.current) return;
+
+  const root = document.documentElement;
+
+  const nextTheme = root.classList.contains("dark")
+    ? "light"
+    : "dark";
 
   /* ================================================
-     THEME TOGGLE
+     GET EXACT BUTTON POSITION
   ================================================ */
 
-  const toggleTheme = () => {
-    const nextTheme =
-      theme === "dark" ? "light" : "dark";
+  const button = event.currentTarget;
 
-    document.documentElement.classList.toggle(
+  const rect = button.getBoundingClientRect();
+
+  const x = rect.left + rect.width / 2;
+
+  const y = rect.top + rect.height / 2;
+
+  /* ================================================
+     CALCULATE FULL SCREEN REVEAL RADIUS
+  ================================================ */
+
+  const radius = Math.ceil(
+    Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    )
+  ) + 2;
+
+  /* ================================================
+     APPLY THEME
+  ================================================ */
+
+  const applyTheme = () => {
+    root.classList.toggle(
       "dark",
       nextTheme === "dark"
     );
 
-    document.documentElement.style.colorScheme =
-      nextTheme;
-
-    localStorage.setItem(
-      "qorliq-theme",
+    root.setAttribute(
+      "data-theme",
       nextTheme
     );
 
-    setTheme(nextTheme);
+    root.style.colorScheme = nextTheme;
+
+    try {
+      localStorage.setItem(
+        "qorliq-theme",
+        nextTheme
+      );
+    } catch {
+      // Theme works even when storage is unavailable.
+    }
+
+    flushSync(() => {
+      setTheme(nextTheme);
+    });
   };
+
+  /* ================================================
+     ACCESSIBILITY & BROWSER FALLBACK
+  ================================================ */
+
+  const prefersReducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+  ).matches;
+
+  if (
+    typeof document.startViewTransition !== "function" ||
+    prefersReducedMotion
+  ) {
+    applyTheme();
+    return;
+  }
+
+  /* ================================================
+     START INK SPREAD TRANSITION
+  ================================================ */
+
+  themeTransitionRef.current = true;
+
+  try {
+    root.style.setProperty(
+      "--theme-x",
+      `${x}px`
+    );
+
+    root.style.setProperty(
+      "--theme-y",
+      `${y}px`
+    );
+
+    root.style.setProperty(
+      "--theme-radius",
+      `${radius}px`
+    );
+
+    root.classList.add("theme-transitioning");
+
+    const transition = document.startViewTransition(
+      () => {
+        applyTheme();
+      }
+    );
+
+    transition.ready.catch(() => {});
+
+    await transition.finished;
+
+  } catch {
+    // Keep theme switching functional if animation fails.
+    applyTheme();
+
+  } finally {
+    root.classList.remove("theme-transitioning");
+
+    root.style.removeProperty("--theme-x");
+
+    root.style.removeProperty("--theme-y");
+
+    root.style.removeProperty("--theme-radius");
+
+    themeTransitionRef.current = false;
+  }
+};
 
   /* ================================================
      ACTIVE NAVIGATION

@@ -1,39 +1,73 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+
 import WebsiteHeader from "./WebsiteHeader";
 import Footer from "@/components/Footer";
 
 export default function ClientLayout({ children }) {
   const pathname = usePathname();
 
-  const hideNavbarFooterRoutes = [
-    "/cv-builder/create",
-    "/cv-builder/preview",
-    "/cv-builder/success",
+  /* =========================================================
+     ROUTE MATCHING
+  ========================================================= */
+
+  const matchesRoute = (route) =>
+    pathname === route || pathname.startsWith(`${route}/`);
+
+  /* =========================================================
+     HIDE HEADER + FOOTER
+  ========================================================= */
+
+  const hideHeaderFooterRoutes = [
     "/cv-builder",
     "/pricing",
     "/checkout",
     "/login",
-    '/adfront',
-    '/dashboard',
-    '/forgot-password',
-    '/reset-password',
+    "/adfront",
+    "/dashboard",
+    "/forgot-password",
+    "/reset-password",
   ];
 
-  const shouldHideNavbarFooter = hideNavbarFooterRoutes.some((route) =>
-    pathname.startsWith(route)
-  );
+  /* =========================================================
+     COVER LETTER
+     - Header hidden
+     - Footer visible
+  ========================================================= */
+
+  const hideHeaderOnlyRoutes = [
+    "/cover-letter",
+  ];
+
+  /* =========================================================
+     VISIBILITY
+  ========================================================= */
+
+  const hideBoth = hideHeaderFooterRoutes.some(matchesRoute);
+
+  const hideHeaderOnly = hideHeaderOnlyRoutes.some(matchesRoute);
+
+  const showHeader = !hideBoth && !hideHeaderOnly;
+
+  const showFooter = !hideBoth;
+
+  /* =========================================================
+     RENDER
+  ========================================================= */
 
   return (
     <>
-      {!shouldHideNavbarFooter && <WebsiteHeader />}
+      {/* WEBSITE HEADER */}
+      {showHeader && <WebsiteHeader />}
 
-      <main className={shouldHideNavbarFooter ? "min-h-screen" : "min-h-screen"}>
+      {/* PAGE CONTENT */}
+      <main className="site-ui min-h-screen">
         {children}
       </main>
 
-      {!shouldHideNavbarFooter && <Footer />}
+      {/* WEBSITE FOOTER */}
+      {showFooter && <Footer />}
     </>
   );
 }

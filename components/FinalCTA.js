@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 
 import {
@@ -8,13 +7,153 @@ import {
   useReducedMotion,
 } from "motion/react";
 
-import { ArrowUpRight } from "lucide-react";
+import {
+  ArrowUpRight,
+  FileText,
+  Sparkles,
+  Plus,
+  X,
+} from "lucide-react";
 
 /* =========================================================
-   ANIMATION
+   QORLIQ CV — FINAL CTA
+
+   DESIGN:
+   - Reference-inspired centered CTA banner
+   - Existing QORLIQ navy + teal colors
+   - Light / dark mode compatible
+   - Responsive layout
+   - Floating document decorations
+   - Smooth entrance animations
 ========================================================= */
 
 const ease = [0.22, 1, 0.36, 1];
+
+/* =========================================================
+   FLOATING DOCUMENT DECORATION
+========================================================= */
+
+function FloatingDocument({
+  className = "",
+  rotate = 0,
+  delay = 0,
+  color = "#16D4CF",
+  reduceMotion = false,
+}) {
+  return (
+    <motion.div
+      aria-hidden="true"
+      initial={
+        reduceMotion
+          ? false
+          : {
+              opacity: 0,
+              scale: 0.7,
+              rotate: rotate - 15,
+            }
+      }
+      whileInView={{
+        opacity: 1,
+        scale: 1,
+        rotate,
+      }}
+      viewport={{
+        once: true,
+      }}
+      animate={
+        reduceMotion
+          ? undefined
+          : {
+              y: [0, -10, 0],
+            }
+      }
+      transition={{
+        duration: 0.8,
+        delay,
+        ease,
+      }}
+      className={`
+        pointer-events-none
+        absolute
+        z-0
+        ${className}
+      `}
+    >
+      <div
+        className="
+          flex
+          h-12
+          w-10
+          items-center
+          justify-center
+          rounded-[5px]
+          shadow-[0_8px_20px_rgba(0,0,0,0.10)]
+          sm:h-14
+          sm:w-12
+        "
+        style={{
+          backgroundColor: color,
+        }}
+      >
+        <FileText
+          size={24}
+          strokeWidth={1.5}
+          className="text-[#07183F]/70"
+        />
+      </div>
+    </motion.div>
+  );
+}
+
+/* =========================================================
+   DECORATIVE SYMBOL
+========================================================= */
+
+function DecorativeSymbol({
+  className = "",
+  type = "plus",
+  color = "#16D4CF",
+  reduceMotion = false,
+}) {
+  const Icon = type === "x" ? X : Plus;
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      animate={
+        reduceMotion
+          ? undefined
+          : {
+              rotate: [0, 90, 0],
+              opacity: [0.4, 0.9, 0.4],
+            }
+      }
+      transition={{
+        duration: 8,
+        repeat: Infinity,
+        ease: "easeInOut",
+      }}
+      className={`
+        pointer-events-none
+        absolute
+        z-0
+        ${className}
+      `}
+      style={{
+        color,
+      }}
+    >
+      <Icon
+        size={18}
+        strokeWidth={2}
+      />
+    </motion.div>
+  );
+}
+
+/* =========================================================
+   MAIN COMPONENT
+========================================================= */
 
 export default function FinalCTA() {
   const reduceMotion = useReducedMotion();
@@ -24,7 +163,7 @@ export default function FinalCTA() {
       ? false
       : {
           opacity: 0,
-          y: 35,
+          y: 20,
         },
 
     whileInView: {
@@ -38,7 +177,7 @@ export default function FinalCTA() {
     },
 
     transition: {
-      duration: 0.85,
+      duration: reduceMotion ? 0 : 0.7,
       delay,
       ease,
     },
@@ -50,143 +189,214 @@ export default function FinalCTA() {
       aria-labelledby="final-cta-heading"
       className="
         relative
-        isolate
         w-full
-        overflow-hidden
-        bg-[#0a0a0a]
-        text-white
+        bg-background
+        px-5
+        py-12
+        font-sans
+        sm:px-8
+        sm:py-14
+        lg:px-12
+        lg:py-16
+        xl:px-16
       "
     >
-      {/* ============================================
-          MAIN CONTAINER
-      ============================================ */}
+      {/* ===============================================
+          CENTERED CTA BANNER
+      =============================================== */}
 
-      <div
+      <motion.div
+        {...entrance(0)}
         className="
           relative
+          isolate
           mx-auto
-          grid
-          min-h-[520px]
+          flex
+          min-h-[310px]
           w-full
           max-w-[1440px]
-          grid-cols-1
           items-center
-          gap-12
-          px-5
-          py-20
-          sm:px-8
-          sm:py-24
-          lg:min-h-[590px]
-          lg:grid-cols-[1.45fr_0.55fr]
-          lg:gap-8
-          lg:px-12
-          lg:py-24
-          xl:px-16
+          justify-center
+          overflow-hidden
+          rounded-[20px]
+          bg-[#07183F]
+          px-6
+          py-14
+          text-center
+          text-white
+          sm:min-h-[350px]
+          sm:rounded-[26px]
+          sm:px-10
+          sm:py-16
+          lg:min-h-[410px]
+          lg:rounded-[30px]
+          lg:px-16
+          lg:py-20
         "
       >
-        {/* ============================================
-            LEFT CONTENT
-        ============================================ */}
+        {/* =============================================
+            BACKGROUND GLOW
+        ============================================= */}
 
-        <div className="relative z-10 min-w-0">
+        <div
+          aria-hidden="true"
+          className="
+            pointer-events-none
+            absolute
+            inset-0
+            -z-10
+            bg-[radial-gradient(ellipse_at_50%_100%,rgba(22,212,207,0.22)_0%,rgba(16,75,104,0.36)_32%,rgba(7,24,63,0)_75%)]
+          "
+        />
 
-          {/* SECTION LABEL */}
+        {/* =============================================
+            DECORATIVE DOCUMENTS
+        ============================================= */}
+
+        <FloatingDocument
+          className="left-[12%] top-[15%] hidden sm:block"
+          rotate={22}
+          delay={0.2}
+          color="#16D4CF"
+          reduceMotion={reduceMotion}
+        />
+
+        <FloatingDocument
+          className="right-[13%] top-[42%] hidden sm:block"
+          rotate={-20}
+          delay={0.4}
+          color="#65BDF5"
+          reduceMotion={reduceMotion}
+        />
+
+        <FloatingDocument
+          className="bottom-[13%] left-[7%] hidden lg:block"
+          rotate={-15}
+          delay={0.5}
+          color="#65BDF5"
+          reduceMotion={reduceMotion}
+        />
+
+        <FloatingDocument
+          className="bottom-[14%] right-[8%] hidden lg:block"
+          rotate={18}
+          delay={0.6}
+          color="#16D4CF"
+          reduceMotion={reduceMotion}
+        />
+
+        {/* =============================================
+            DECORATIVE SHAPES
+        ============================================= */}
+
+        <DecorativeSymbol
+          className="left-[21%] top-[55%] hidden sm:block"
+          type="x"
+          color="#16D4CF"
+          reduceMotion={reduceMotion}
+        />
+
+        <DecorativeSymbol
+          className="right-[19%] top-[20%] hidden sm:block"
+          type="plus"
+          color="#65BDF5"
+          reduceMotion={reduceMotion}
+        />
+
+        <DecorativeSymbol
+          className="bottom-[18%] right-[25%] hidden lg:block"
+          type="x"
+          color="#16D4CF"
+          reduceMotion={reduceMotion}
+        />
+
+        {/* =============================================
+            CENTER CONTENT
+        ============================================= */}
+
+        <div
+          className="
+            relative
+            z-10
+            mx-auto
+            flex
+            w-full
+            max-w-[900px]
+            flex-col
+            items-center
+            justify-center
+          "
+        >
+          {/* SMALL LABEL */}
 
           <motion.p
-            {...entrance(0)}
+            {...entrance(0.05)}
             className="
-              mb-7
+              mb-5
               font-mono
               text-[10px]
               font-medium
               uppercase
               tracking-[0.22em]
-              text-white/45
-              sm:mb-8
+              text-white/65
+              sm:mb-6
             "
           >
-            Ready when you are
+            READY WHEN YOU ARE
           </motion.p>
 
-          {/* ========================================
-              MAIN HEADING
-          ======================================== */}
+          {/* MAIN HEADING */}
 
-          <h2
+          <motion.h2
+            {...entrance(0.1)}
             id="final-cta-heading"
             className="
               max-w-[880px]
-              text-[clamp(3.2rem,6.2vw,6.4rem)]
+              text-[clamp(32px,4.7vw,62px)]
               font-semibold
-              leading-[1.03]
-              tracking-[-0.075em]
+              leading-[1.12]
+              tracking-[-0.055em]
               text-white
             "
           >
-            {/* LINE 1 */}
-
-            <motion.span
-              {...entrance(0.1)}
-              className="block"
-            >
-              Your next role
-            </motion.span>
-
-            {/* LINE 2 */}
-
-            <motion.span
-              {...entrance(0.2)}
-              className="block"
-            >
-              starts on{" "}
-
-              <span
-                className="
-                  font-editorial
-                  font-normal
-                  italic
-                  tracking-[-0.06em]
-                  text-[#16d4cf]
-                "
-              >
-                one clean
-              </span>
-            </motion.span>
-
-            {/* LINE 3 */}
-
-            <motion.span
-              {...entrance(0.3)}
+            Your next role starts on{" "}
+            <span
               className="
-                block
                 font-editorial
                 font-normal
                 italic
-                tracking-[-0.06em]
-                text-[#16d4cf]
+                text-[#16D4CF]
               "
             >
-              page.
-            </motion.span>
-          </h2>
+              one clean page.
+            </span>
+          </motion.h2>
 
-          {/* ========================================
-              BUTTONS
-          ======================================== */}
+          {/* DESCRIPTION */}
 
-          <motion.div
-            {...entrance(0.45)}
+          <motion.p
+            {...entrance(0.2)}
             className="
-              mt-9
-              flex
-              flex-wrap
-              items-center
-              gap-3
-              sm:mt-10
+              mx-auto
+              mt-5
+              max-w-[650px]
+              text-[13px]
+              leading-[1.75]
+              text-white/80
+              sm:text-[15px]
             "
           >
-            {/* PRIMARY */}
+            Create a professional CV that highlights
+            your experience, communicates your strengths,
+            and helps you take the next step in your career.
+          </motion.p>
 
+          {/* CTA BUTTON */}
+
+          <motion.div
+            {...entrance(0.3)}
+            className="mt-8 sm:mt-9"
+          >
             <Link
               href="/cv-builder"
               className="
@@ -196,154 +406,40 @@ export default function FinalCTA() {
                 items-center
                 justify-center
                 gap-3
-                rounded-[6px]
-                bg-[#16d4cf]
-                px-6
+                rounded-[8px]
+                bg-[#16D4CF]
+                px-7
                 text-[13px]
                 font-semibold
-                text-[#07183f]
+                text-[#07183F]
+                shadow-[0_10px_28px_rgba(22,212,207,0.14)]
                 transition-all
                 duration-300
                 hover:-translate-y-0.5
-                hover:bg-[#35e5df]
-                hover:shadow-[0_12px_30px_rgba(22,212,207,0.15)]
+                hover:bg-[#35E5DF]
+                hover:shadow-[0_14px_32px_rgba(22,212,207,0.24)]
+                focus-visible:outline-2
+                focus-visible:outline-offset-4
+                focus-visible:outline-white
               "
             >
               Build Your CV
 
               <ArrowUpRight
-                size={16}
+                size={17}
                 strokeWidth={2}
                 className="
                   transition-transform
                   duration-300
                   group-hover:translate-x-1
+                  group-hover:-translate-y-0.5
                 "
+                aria-hidden="true"
               />
-            </Link>
-
-            {/* SECONDARY */}
-
-            <Link
-              href="/#layouts"
-              className="
-                inline-flex
-                min-h-[48px]
-                items-center
-                justify-center
-                rounded-[6px]
-                border
-                border-white/20
-                bg-transparent
-                px-6
-                text-[13px]
-                font-semibold
-                text-white
-                transition-all
-                duration-300
-                hover:border-white/50
-                hover:bg-white/5
-              "
-            >
-              Browse layouts
             </Link>
           </motion.div>
         </div>
-
-        {/* ============================================
-            RIGHT IMAGE
-        ============================================ */}
-
-        <motion.div
-          initial={
-            reduceMotion
-              ? false
-              : {
-                  opacity: 0,
-                  x: 65,
-                  scale: 0.9,
-                  rotate: -8,
-                }
-          }
-          whileInView={{
-            opacity: 1,
-            x: 0,
-            scale: 1,
-            rotate: 0,
-          }}
-          viewport={{
-            once: true,
-            amount: 0.2,
-          }}
-          transition={{
-            duration: 1.1,
-            delay: 0.25,
-            ease,
-          }}
-          className="
-            relative
-            flex
-            min-w-0
-            items-center
-            justify-center
-            lg:justify-end
-          "
-        >
-          {/* FLOATING ANIMATION */}
-
-          <motion.div
-            animate={
-              reduceMotion
-                ? undefined
-                : {
-                    y: [0, -12, 0],
-                    rotate: [0, 2, 0],
-                  }
-            }
-            transition={{
-              duration: 6,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-            className="
-              relative
-              aspect-square
-              w-full
-              max-w-[290px]
-              sm:max-w-[340px]
-              lg:max-w-[380px]
-            "
-          >
-            <Image
-              src="/qorliq-cta.png"
-              alt="QORLIQ CV"
-              fill
-              sizes="
-                (max-width: 640px) 290px,
-                (max-width: 1024px) 340px,
-                380px
-              "
-              className="object-contain"
-              priority={false}
-            />
-          </motion.div>
-        </motion.div>
-      </div>
-
-      {/* ============================================
-          BOTTOM DIVIDER
-      ============================================ */}
-
-      <div
-        aria-hidden="true"
-        className="
-          absolute
-          inset-x-0
-          bottom-0
-          h-px
-          bg-white/10
-        "
-      />
+      </motion.div>
     </section>
   );
 }

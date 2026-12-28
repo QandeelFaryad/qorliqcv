@@ -233,6 +233,7 @@ function CVPreview() {
 
         <div
           className="
+            cv-document-preview
             relative
             ml-auto
             min-h-[490px]

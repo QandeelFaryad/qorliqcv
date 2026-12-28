@@ -31,7 +31,7 @@ const reviews = [
     location: "United Kingdom",
     rating: 5,
     review:
-      "The templates are clean and professional. I particularly like being able to see how my CV looks while editing it.",
+      "The CV and cover letter templates are clean, modern, and professional. I especially like the live preview, which makes it easy to customize documents and see changes instantly.",
     template: "Tech Minimal",
     initials: "01",
   },
@@ -42,7 +42,7 @@ const reviews = [
     location: "Saudi Arabia",
     rating: 5,
     review:
-      "The CV builder makes it easier to organize professional experience into a clear and well-structured document.",
+      "QORLIQ CV makes preparing job applications much easier. I can organize my professional experience into a well-structured CV and create a matching cover letter for different opportunities.",
     template: "London Executive",
     initials: "02",
   },
@@ -53,7 +53,7 @@ const reviews = [
     location: "Canada",
     rating: 5,
     review:
-      "The step-by-step editing process is straightforward. The live preview makes choosing the right layout much easier.",
+      "The step-by-step process is simple and easy to follow. Having professional CV designs and cover letter writing tools in one place makes preparing job applications more convenient.",
     template: "Graduate Fresh",
     initials: "03",
   },
@@ -64,7 +64,7 @@ const reviews = [
     location: "United Kingdom",
     rating: 5,
     review:
-      "I appreciate the simple interface and the ability to create a professional CV without dealing with complicated formatting.",
+      "I appreciate the clean interface and professional document layouts. Creating a CV and personalizing a cover letter feels straightforward without having to worry about complicated formatting.",
     template: "Clean ATS",
     initials: "04",
   },
@@ -75,7 +75,7 @@ const reviews = [
     location: "Germany",
     rating: 5,
     review:
-      "The European CV layouts are particularly useful. The design feels modern while keeping the information easy to read.",
+      "The professional templates are well organized and easy to read. I particularly like being able to tailor my CV and cover letter to different positions while maintaining a consistent presentation.",
     template: "EU Photo Document",
     initials: "05",
   },

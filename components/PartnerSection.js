@@ -188,24 +188,24 @@ export default function PartnerSection() {
             "
           />
 
-          <h2
-            className="
-              text-[19px]
-              font-semibold
-              leading-[1.4]
-              tracking-[-0.03em]
-              text-white
-              sm:text-[22px]
-              lg:text-[20px]
-            "
-          >
-            Our Candidates Get
-            <br />
-            Hired by{" "}
-            <span className="text-accent">
-              Leading Companies
-            </span>
-          </h2>
+  <h2
+  className="
+    !text-[15px]
+    sm:!text-[16px]
+    lg:!text-[17px]
+    !font-medium
+    !leading-[1.4]
+    tracking-[-0.02em]
+    text-white
+  "
+>
+  Our Candidates Get
+  <br />
+  Hired by{" "}
+  <span className="text-accent">
+    Leading Companies
+  </span>
+</h2>
         </div>
 
         {/* ANIMATED COMPANY LOGOS */}

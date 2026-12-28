@@ -110,13 +110,13 @@ export default function CVBuilderHeader({
         bg-background text-text-primary
       "
     >
-      <div
-        className="
-          mx-auto flex min-h-[76px] w-full max-w-[1600px]
-          items-center justify-between gap-3
-          px-4 py-3 sm:px-6 lg:px-10
-        "
-      >
+     <div
+  className="
+    mx-auto flex min-h-[76px] w-full max-w-[1600px]
+    items-center justify-center md:justify-between gap-3
+    px-4 py-3 sm:px-6 lg:px-10
+  "
+>
         {/* ========================================
             LOGO — LIGHT AND DARK
         ======================================== */}
@@ -126,13 +126,14 @@ export default function CVBuilderHeader({
             THREE-STEP PROGRESS
         ======================================== */}
 
-        <nav
-          aria-label="CV creation progress"
-          className="
-            flex min-w-0 flex-1 items-center
-            justify-center px-1 sm:px-4
-          "
-        >
+      <nav
+  aria-label="CV creation progress"
+  className="
+    hidden md:flex
+    min-w-0 flex-1 items-center
+    justify-center px-1 sm:px-4
+  "
+>
           {STEPS.map((step, index) => (
             <div
               key={step.id}
@@ -181,26 +182,7 @@ export default function CVBuilderHeader({
 
       </div>
 
-      {/* ========================================
-          MOBILE PROGRESS LINE
-      ======================================== */}
-
-      <div
-        className="h-[2px] w-full bg-border md:hidden"
-        aria-hidden="true"
-      >
-        <motion.div
-          initial={false}
-          animate={{
-            width: `${(activeStep / STEPS.length) * 100}%`,
-          }}
-          transition={{
-            duration: reduceMotion ? 0 : 0.4,
-            ease: "easeOut",
-          }}
-          className="h-full bg-accent"
-        />
-      </div>
+     
     </header>
   );
 }

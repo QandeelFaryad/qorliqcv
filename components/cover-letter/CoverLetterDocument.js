@@ -367,7 +367,7 @@ function LetterBody({ template, compact = false }) {
 
       {/* LETTER PARAGRAPHS */}
 
-      {c.paragraphs.map((paragraph, index) => (
+      {c.formattedBody ? <div className="cl-rendered-body">{c.formattedBody}</div> : c.paragraphs.map((paragraph, index) => (
         <p
           key={index}
           className="m-0"
@@ -378,7 +378,7 @@ function LetterBody({ template, compact = false }) {
 
       {/* CLOSING AND SIGNATURE */}
 
-      <div className="pt-[1cqw]">
+      {(!c.live || c.closing) && <div className="pt-[1cqw]">
         <p className="m-0">
           {c.closing}
         </p>
@@ -389,9 +389,9 @@ function LetterBody({ template, compact = false }) {
             color: c.color,
           }}
         >
-          {c.person}
+          {c.live ? c.signature : c.person}
         </p>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -461,7 +461,7 @@ function LetterHeader({ template }) {
           <div className="my-[3cqw] border-t border-slate-500" />
 
           <p className="text-[2cqw] text-slate-500">
-            {c.city} · {c.email}
+            {c.live ? c.contact : <>{c.city} · {c.email}</>}
           </p>
         </header>
       );
@@ -488,7 +488,7 @@ function LetterHeader({ template }) {
             </p>
 
             <p className="mt-[3cqw] text-[2cqw] text-slate-500">
-              {c.email}
+              {c.live ? c.contact : c.email}
             </p>
           </div>
         </header>
@@ -510,7 +510,7 @@ function LetterHeader({ template }) {
           </p>
 
           <p className="mt-[4cqw] text-[2cqw] text-slate-300">
-            {c.city} · {c.email}
+            {c.live ? c.contact : <>{c.city} · {c.email}</>}
           </p>
         </header>
       );
@@ -530,6 +530,7 @@ function LetterHeader({ template }) {
 
           <p className="text-[2.2cqw] uppercase tracking-widest text-slate-500">
             {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
           </p>
         </header>
       );
@@ -546,7 +547,7 @@ function LetterHeader({ template }) {
           </p>
 
           <p className="mt-[3cqw] text-[2cqw] text-slate-500">
-            {c.city} · {c.email}
+            {c.live ? c.contact : <>{c.city} · {c.email}</>}
           </p>
         </header>
       );
@@ -569,6 +570,7 @@ function LetterHeader({ template }) {
 
           <p className="mt-[2cqw] text-[2.5cqw] italic text-stone-600">
             {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
           </p>
         </header>
       );
@@ -589,6 +591,7 @@ function LetterHeader({ template }) {
 
           <p className="mt-[2cqw] text-[2.4cqw] text-[#947640]">
             {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
           </p>
         </header>
       );
@@ -607,7 +610,7 @@ function LetterHeader({ template }) {
           </p>
 
           <p className="mt-[3cqw] rounded bg-teal-50 p-[2cqw] text-[2cqw] text-teal-800">
-            {c.email} · {c.city}
+            {c.live ? c.contact : <>{c.email} · {c.city}</>}
           </p>
         </header>
       );
@@ -630,6 +633,7 @@ function LetterHeader({ template }) {
 
             <p className="mt-[1cqw] text-[2.5cqw] text-slate-500">
               {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
             </p>
           </div>
         </header>
@@ -650,6 +654,7 @@ function LetterHeader({ template }) {
 
           <p className="mt-[3cqw] text-[2.8cqw] font-semibold text-slate-600">
             {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
           </p>
         </header>
       );
@@ -666,7 +671,7 @@ function LetterHeader({ template }) {
               {c.role}
             </p>
 
-            <p className="mt-[1cqw]">{c.city}</p>
+            <p className="mt-[1cqw]">{c.city}{c.live && c.phone && <span className="block">{c.phone}</span>}</p>
 
             <p className="mt-[1cqw] break-all">{c.email}</p>
           </div>
@@ -688,6 +693,7 @@ function LetterHeader({ template }) {
 
           <p className="mt-[2cqw] text-[2.7cqw] text-violet-700">
             {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
           </p>
         </header>
       );
@@ -707,7 +713,7 @@ function LetterHeader({ template }) {
           </p>
 
           <p className="mt-[2cqw] text-[2cqw] text-slate-500">
-            {c.email}
+            {c.live ? c.contact : c.email}
           </p>
         </header>
       );
@@ -729,6 +735,7 @@ function LetterHeader({ template }) {
 
               <p className="mt-[1cqw] text-[2.6cqw] text-cyan-800">
                 {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
               </p>
             </div>
           </div>
@@ -753,6 +760,7 @@ function LetterHeader({ template }) {
 
           <p className="mt-[2cqw] text-[2.5cqw] text-[#997c4e]">
             {c.role}
+            {c.live && c.contact && <span className="block mt-[1.4cqw] text-[2.25cqw] font-normal normal-case tracking-normal">{c.contact}</span>}
           </p>
 
           <div className="mx-auto mt-[5cqw] w-2/3 border-b border-[#997c4e]" />
@@ -768,7 +776,35 @@ function LetterHeader({ template }) {
    A4 DOCUMENT RENDERER
 ========================================================= */
 
-export function CoverLetterDocument({ template }) {
+// Only the create page supplies data. Gallery thumbnails retain the original examples.
+function bindLetter(template, data) {
+  const person = [data.firstName, data.lastName].filter(Boolean).join(" ").trim();
+  const manager = (data.hiringManager || "").trim();
+  const body = data.body || "";
+  const hasGreeting = /^\s*(dear\b|hello\b|hi\b|to whom it may concern)/i.test(body);
+  const hasClosing = /(?:^|\n)\s*(?:(?:best|kind|warm) regards|sincerely|yours (?:faithfully|sincerely)|respectfully|best wishes)[,.!]?\s*(?:\n[^\n]*)?\s*$/i.test(body);
+  return {
+    ...template,
+    live:true,
+    person:person || "Your name",
+    signature:person,
+    role:data.jobTitle || "",
+    city:data.address || "",
+    email:data.email || "",
+    phone:data.phone || "",
+    contact:[data.address,data.phone,data.email].filter(Boolean).join(" · "),
+    company:data.companyName || "",
+    recipient:manager,
+    date:data.date || "",
+    greeting:hasGreeting || (!body && !manager) ? "" : "Dear " + (manager || "Hiring Manager") + ",",
+    paragraphs:body.split(/\n+/).filter(Boolean),
+    formattedBody:data.formattedBody,
+    closing:body && !hasClosing ? template.closing : "",
+  };
+}
+
+export function CoverLetterDocument({ template: original, data }) {
+  const template = original && data ? bindLetter(original, data) : original;
   if (!template) return null;
 
   const isSerif = [

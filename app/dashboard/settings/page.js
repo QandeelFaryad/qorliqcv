@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
 import {
@@ -22,6 +22,13 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 
 const EASE = [0.22, 1, 0.36, 1];
 
+// Same heading sizes as the other dashboard pages.
+const headingSize = {
+  hero: { fontSize: "clamp(2.0625rem, 1.6rem + 2vw, 2.875rem)", lineHeight: 1.2 },
+  popup: { fontSize: "clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem)", lineHeight: 1.3 },
+  panel: { fontSize: "clamp(1.1875rem, 1.1rem + 0.3vw, 1.3125rem)", lineHeight: 1.35 },
+};
+
 const controlClass =
   "block h-12 w-full min-w-0 rounded-xl border border-[var(--qd-border-strong)] bg-[var(--qd-surface)] px-4 text-sm text-[var(--qd-text-primary)] outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-[var(--qd-text-muted)] focus:border-[var(--qd-accent)] focus:ring-[3px] focus:ring-[var(--qd-accent)]/10 disabled:cursor-not-allowed disabled:opacity-55";
 
@@ -35,11 +42,11 @@ function Spinner() {
 function FormField({ label, htmlFor, help, children, required = false }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={htmlFor} className="mb-2.5 block text-[13px] font-semibold text-[var(--qd-text-primary)]">
+      <label htmlFor={htmlFor} className="mb-2.5 block text-sm font-semibold text-[var(--qd-text-primary)]">
         {label}{required && <span className="ml-1 text-red-500" aria-hidden="true">*</span>}
       </label>
       {children}
-      {help && <p id={`${htmlFor}-help`} className="mt-2 text-xs leading-5 text-[var(--qd-text-muted)]">{help}</p>}
+      {help && <p id={`${htmlFor}-help`} className="mt-2 text-sm leading-5 text-[var(--qd-text-muted)]">{help}</p>}
     </div>
   );
 }
@@ -58,10 +65,10 @@ function SettingsHero({ reducedMotion }) {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--qd-background-soft)] text-[var(--qd-accent)]"><UserRound size={16} /></span>
             <span className="text-[11px] font-semibold uppercase tracking-[.13em] text-[var(--qd-text-secondary)]">Account workspace</span>
           </div>
-          <h1 className="max-w-[630px] text-[clamp(29px,3vw,42px)] font-semibold leading-[1.15] tracking-[-.055em] text-[var(--qd-text-primary)]">
+          <h1 style={headingSize.hero} className="max-w-[630px] font-semibold tracking-[-0.035em] text-[var(--qd-text-primary)]">
             Your account, <span className="text-[var(--qd-accent)]">your control.</span>
           </h1>
-          <p className="mt-4 max-w-[510px] text-[13px] leading-[1.85] text-[var(--qd-text-secondary)] sm:text-sm">
+          <p className="mt-4 max-w-[510px] text-[14px] leading-[1.85] text-[var(--qd-text-secondary)]">
             Keep your sign-in details up to date and manage access to your QORLIQ CV workspace, securely and confidently.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -158,7 +165,9 @@ export default function AccountSettingsPage() {
     setMessage(null);
     if (!email.trim() && !password) { showError("Enter an email or new password to update."); return; }
     if (!currentPassword) { showError("Enter your current password."); return; }
-    if (password && password.length < 6) { showError("Your new password must contain at least 6 characters."); return; }
+    if (password && password.length < 8) { showError("Your new password must contain at least 8 characters."); return; }
+    if (password && !/[A-Z]/.test(password)) { showError("Your new password must contain at least one uppercase letter."); return; }
+    if (password && !/[0-9]/.test(password)) { showError("Your new password must contain at least one number."); return; }
     if (password && new TextEncoder().encode(password).length > 72) { showError("Your new password must not exceed 72 bytes."); return; }
     if (password !== confirmPassword) { showError("Passwords do not match."); return; }
     if (!navigator.onLine) { showError("You are offline. Connect to the internet and try again."); return; }
@@ -202,21 +211,21 @@ export default function AccountSettingsPage() {
           <section aria-labelledby="account-details-title" className="min-w-0 overflow-hidden rounded-[18px] border border-[var(--qd-border)] bg-[var(--qd-surface)] shadow-sm">
             <div className="flex items-center gap-3 border-b border-[var(--qd-border)] px-5 py-5 sm:px-7">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--qd-background-soft)] text-[var(--qd-accent)]"><UserRound size={20} /></span>
-              <div className="min-w-0"><h2 id="account-details-title" className="text-base font-semibold tracking-[-.025em] text-[var(--qd-text-primary)]">Account details</h2><p className="mt-1 text-xs leading-5 text-[var(--qd-text-secondary)]">Update your login details securely.</p></div>
+              <div className="min-w-0"><h2 id="account-details-title" style={headingSize.panel} className="font-semibold tracking-[-.025em] text-[var(--qd-text-primary)]">Account details</h2><p className="mt-1 text-sm leading-5 text-[var(--qd-text-secondary)]">Update your login details securely.</p></div>
             </div>
             <form onSubmit={handleSubmit} aria-busy={saving} className="p-5 sm:p-7">
               <fieldset disabled={saving || loggingOut || saved} className="min-w-0 space-y-7">
                 <legend className="sr-only">Update your login details</legend>
                 <div>
-                  <div className="mb-5 flex items-center gap-2.5"><Mail size={17} className="text-[var(--qd-accent)]" /><h3 className="text-sm font-semibold text-[var(--qd-text-primary)]">Email address</h3></div>
+                  <div className="mb-5 flex items-center gap-2.5"><Mail size={17} className="text-[var(--qd-accent)]" /><h3 className="text-base font-semibold text-[var(--qd-text-primary)]">Email address</h3></div>
                   <FormField label="New email address" htmlFor="email" help="Leave blank to keep your existing email address.">
                     <input id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="Enter your new email address" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} aria-describedby="email-help" className={controlClass} />
                   </FormField>
                 </div>
                 <div className="border-t border-[var(--qd-border)] pt-6">
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5"><KeyRound size={17} className="text-[var(--qd-accent)]" /><h3 className="text-sm font-semibold text-[var(--qd-text-primary)]">Password settings</h3></div>
-                    <button type="button" onClick={() => setShowPassword((previous) => !previous)} aria-pressed={showPassword} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-[var(--qd-accent)] transition-colors hover:bg-[var(--qd-background-soft)] focus-visible:outline-2 focus-visible:outline-[var(--qd-accent)] disabled:opacity-50">
+                    <div className="flex items-center gap-2.5"><KeyRound size={17} className="text-[var(--qd-accent)]" /><h3 className="text-base font-semibold text-[var(--qd-text-primary)]">Password settings</h3></div>
+                    <button type="button" onClick={() => setShowPassword((previous) => !previous)} aria-pressed={showPassword} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-[var(--qd-accent)] transition-colors hover:bg-[var(--qd-background-soft)] focus-visible:outline-2 focus-visible:outline-[var(--qd-accent)] disabled:opacity-50">
                       {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}{showPassword ? "Hide passwords" : "Show passwords"}
                     </button>
                   </div>
@@ -225,33 +234,33 @@ export default function AccountSettingsPage() {
                   </FormField>
                   <div className="mt-5 grid min-w-0 gap-5 sm:grid-cols-2">
                     <FormField label="New password" htmlFor="password">
-                      <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="Minimum 6 characters" value={password} onChange={(event) => setPassword(event.target.value)} minLength={6} required={Boolean(confirmPassword)} aria-describedby="password-help" className={controlClass} />
+                      <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="Minimum 8 characters" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} required={Boolean(confirmPassword)} aria-describedby="password-help" className={controlClass} />
                     </FormField>
                     <FormField label="Confirm new password" htmlFor="confirm-password">
-                      <input id="confirm-password" name="confirmPassword" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter new password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={6} required={Boolean(password)} aria-describedby="password-help" className={controlClass} />
+                      <input id="confirm-password" name="confirmPassword" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter new password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required={Boolean(password)} aria-describedby="password-help" className={controlClass} />
                     </FormField>
                   </div>
-                  <p id="password-help" className="mt-3 text-xs leading-5 text-[var(--qd-text-muted)]">Leave both new password fields blank to keep your existing password.</p>
+                  <p id="password-help" className="mt-3 text-sm leading-5 text-[var(--qd-text-muted)]">Use at least 8 characters with one uppercase letter and one number. Leave both new password fields blank to keep your existing password.</p>
                 </div>
               </fieldset>
               <AnimatePresence mode="wait">
                 {message && (
-                  <motion.div key={`${message.type}:${message.text}`} initial={reducedMotion ? false : { opacity: 0, y: -7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }} transition={{ duration: reducedMotion ? 0 : .2 }} role={message.type === "error" ? "alert" : "status"} className={`mt-6 flex items-start gap-3 rounded-xl border px-4 py-3.5 text-xs leading-6 ${message.type === "success" ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400"}`}>
+                  <motion.div key={`${message.type}:${message.text}`} initial={reducedMotion ? false : { opacity: 0, y: -7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }} transition={{ duration: reducedMotion ? 0 : .2 }} role={message.type === "error" ? "alert" : "status"} className={`mt-6 flex items-start gap-3 rounded-xl border px-4 py-3.5 text-sm leading-6 ${message.type === "success" ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400"}`}>
                     {message.type === "success" ? <CheckCircle2 className="mt-0.5 shrink-0" size={17} /> : <CircleAlert className="mt-0.5 shrink-0" size={17} />}
                     <span className="min-w-0 break-words">{message.text}</span>
                   </motion.div>
                 )}
               </AnimatePresence>
               <div className="mt-7 flex flex-col gap-4 border-t border-[var(--qd-border)] pt-6 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-2 text-xs leading-5 text-[var(--qd-text-muted)]"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--qd-accent)]" /><span>You will need to sign in again after saving changes.</span></div>
+                <div className="flex items-start gap-2 text-sm leading-5 text-[var(--qd-text-muted)]"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--qd-accent)]" /><span>You will need to sign in again after saving changes.</span></div>
                 <motion.button whileTap={reducedMotion ? undefined : { scale: .98 }} type="submit" disabled={saving || loggingOut || saved} className={`${primaryClass} w-full sm:w-auto`} style={{ color: "var(--qd-background)" }}>
                   {saving ? <><Spinner />Saving...</> : saved ? <><CheckCircle2 size={17} />Changes saved</> : <><ShieldCheck size={17} />Save changes</>}
                 </motion.button>
               </div>
             </form>
             <div className="flex flex-col gap-4 border-t border-[var(--qd-border)] bg-[var(--qd-background-soft)] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-              <div className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--qd-border)] bg-[var(--qd-surface)] text-[var(--qd-text-secondary)]"><LogOut size={18} /></span><div><h3 className="text-sm font-semibold text-[var(--qd-text-primary)]">Log out</h3><p className="mt-1 text-xs leading-5 text-[var(--qd-text-secondary)]">Sign out of your account on this device.</p></div></div>
-              <button type="button" onClick={handleLogout} disabled={saving || loggingOut} aria-busy={loggingOut} className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--qd-border-strong)] bg-[var(--qd-surface)] px-5 text-sm font-semibold text-[var(--qd-text-primary)] transition-colors hover:bg-[var(--qd-surface-hover,var(--qd-background-muted))] focus-visible:outline-2 focus-visible:outline-[var(--qd-accent)] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+              <div className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--qd-border)] bg-[var(--qd-surface)] text-[var(--qd-text-secondary)]"><LogOut size={18} /></span><div><h3 className="text-base font-semibold text-[var(--qd-text-primary)]">Log out</h3><p className="mt-1 text-sm leading-5 text-[var(--qd-text-secondary)]">Sign out of your account on this device.</p></div></div>
+              <button type="button" onClick={handleLogout} disabled={saving || loggingOut} aria-busy={loggingOut} className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--qd-border-strong)] bg-[var(--qd-surface)] px-5 text-base font-semibold text-[var(--qd-text-primary)] transition-colors hover:bg-[var(--qd-surface-hover,var(--qd-background-muted))] focus-visible:outline-2 focus-visible:outline-[var(--qd-accent)] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
                 {loggingOut ? <Spinner /> : <LogOut size={16} />}{loggingOut ? "Logging out..." : "Log out"}
               </button>
             </div>
@@ -259,15 +268,15 @@ export default function AccountSettingsPage() {
           <aside aria-label="Account security information" className="min-w-0 space-y-4 xl:sticky xl:top-6">
             <div className="rounded-[18px] border border-[var(--qd-border)] bg-[var(--qd-surface)] p-5 shadow-sm sm:p-6">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--qd-background-soft)] text-[var(--qd-accent)]"><ShieldCheck size={21} /></div>
-              <h2 className="mt-5 text-base font-semibold tracking-[-.025em] text-[var(--qd-text-primary)]">Security first</h2>
-              <p className="mt-2 text-xs leading-6 text-[var(--qd-text-secondary)]">Your current password is required to authorize updates to your account details.</p>
-              <div className="mt-5 space-y-3 border-t border-[var(--qd-border)] pt-5 text-xs text-[var(--qd-text-secondary)]">
+              <h2 style={headingSize.panel} className="mt-5 font-semibold tracking-[-.025em] text-[var(--qd-text-primary)]">Security first</h2>
+              <p className="mt-2 text-sm leading-6 text-[var(--qd-text-secondary)]">Your current password is required to authorize updates to your account details.</p>
+              <div className="mt-5 space-y-3 border-t border-[var(--qd-border)] pt-5 text-sm text-[var(--qd-text-secondary)]">
                 <div className="flex items-center gap-2.5"><CheckCircle2 size={16} className="shrink-0 text-[var(--qd-accent)]" />Current password verification</div>
-                <div className="flex items-center gap-2.5"><CheckCircle2 size={16} className="shrink-0 text-[var(--qd-accent)]" />Password length validation</div>
+                <div className="flex items-center gap-2.5"><CheckCircle2 size={16} className="shrink-0 text-[var(--qd-accent)]" />Strong password rules</div>
                 <div className="flex items-center gap-2.5"><CheckCircle2 size={16} className="shrink-0 text-[var(--qd-accent)]" />Sign in again after updates</div>
               </div>
             </div>
-            <div className="rounded-[18px] border border-[var(--qd-border)] bg-[var(--qd-background-soft)] p-5 sm:p-6"><div className="flex items-center gap-2.5"><FileText size={17} className="text-[var(--qd-accent)]" /><h3 className="text-sm font-semibold text-[var(--qd-text-primary)]">Your CV workspace</h3></div><p className="mt-2.5 text-xs leading-6 text-[var(--qd-text-secondary)]">Your CVs and download history remain accessible from the dashboard.</p><Link href="/dashboard/cvs" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--qd-accent)] hover:underline">Manage My CVs <ArrowRight size={15} /></Link></div>
+            <div className="rounded-[18px] border border-[var(--qd-border)] bg-[var(--qd-background-soft)] p-5 sm:p-6"><div className="flex items-center gap-2.5"><FileText size={17} className="text-[var(--qd-accent)]" /><h3 className="text-base font-semibold text-[var(--qd-text-primary)]">Your CV workspace</h3></div><p className="mt-2.5 text-sm leading-6 text-[var(--qd-text-secondary)]">Your CVs and download history remain accessible from the dashboard.</p><Link href="/dashboard/cvs" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--qd-accent)] hover:underline">Manage My CVs <ArrowRight size={15} /></Link></div>
           </aside>
         </motion.div>
       </div>
@@ -345,7 +354,7 @@ function AccountUpdatedPopup({ reducedMotion, redirecting, redirectError, onOkay
           <CheckCircle2 size={30} strokeWidth={1.8} aria-hidden="true" />
         </motion.div>
 
-        <h2 id="account-success-title" className="mt-5 text-[23px] font-semibold leading-tight tracking-[-0.04em] text-[var(--qd-text-primary)] sm:text-[25px]">
+        <h2 id="account-success-title" style={headingSize.popup} className="mt-5 font-semibold tracking-[-0.03em] text-[var(--qd-text-primary)]">
           Account updated successfully!
         </h2>
         <p id="account-success-description" className="mt-3 text-[13px] leading-[1.8] text-[var(--qd-text-secondary)]">

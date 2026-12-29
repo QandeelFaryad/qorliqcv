@@ -62,7 +62,7 @@ function Section({ id, title, index, children, reduceMotion }) {
         >
           {String(index).padStart(2, "0")}
         </motion.span>
-        <h2 id={`${id}-heading`} className="text-[20px] font-semibold leading-[1.35] tracking-[-0.045em] text-text-primary sm:text-[23px]">
+        <h2 id={`${id}-heading`} style={{ fontSize: "clamp(1.1875rem, 1.1rem + 0.3vw, 1.3125rem)", lineHeight: 1.4, letterSpacing: "-0.01em" }} className="font-semibold text-text-primary">
           {title}
         </h2>
       </div>
@@ -215,7 +215,7 @@ export default function SubscriptionTermsContent() {
               <ShieldCheck size={14} className="text-[#078C88] dark:text-accent" aria-hidden="true" />
               Transparent subscription information
             </motion.div>
-           <h1 className="text-[clamp(2.8rem,5.3vw,5.2rem)] font-bold leading-[1.08] tracking-[-0.065em] text-text-primary">
+           <h1 className="text-[clamp(1.875rem,1.5rem+1.6vw,2.625rem)] font-bold leading-[1.15] tracking-[-0.045em] text-text-primary">
   Subscription Terms
   <span className="text-[#089D98] dark:text-accent">.</span>
 </h1>

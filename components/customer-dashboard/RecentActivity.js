@@ -328,9 +328,12 @@ export default function RecentActivity({
     <section className="overflow-hidden rounded-3xl border border-black/5 bg-white shadow-sm">
       <div className="flex flex-col gap-4 border-b border-black/5 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
-          <h2 className="text-lg font-bold tracking-tight text-qorliqDark sm:text-xl">
-            Recent Activity
-          </h2>
+       <h2
+  style={{ fontSize: "clamp(1.1875rem, 1.1rem + 0.3vw, 1.3125rem)", lineHeight: 1.35 }}
+  className="font-semibold tracking-[-0.02em] text-qorliqDark"
+>
+  Recent Activity
+</h2>
 
           <p className="mt-1 text-sm text-black/45">
             Your latest CV and download actions.

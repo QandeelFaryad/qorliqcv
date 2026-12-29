@@ -1455,7 +1455,7 @@ useEffect(() => {
             flex-1
           "
         >
-          <h1
+          <h3
             className="
               truncate
 
@@ -1471,7 +1471,7 @@ useEffect(() => {
             "
           >
             {currentPage.title}
-          </h1>
+          </h3>
 
           <p
             className="

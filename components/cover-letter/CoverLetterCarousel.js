@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-import Link from "next/link";
+import LetterStart from "./LetterStart";
 
 import {
   ArrowRight,
@@ -44,7 +44,7 @@ const AUTO_SLIDE_INTERVAL = 2000;
 
 const INTERACTION_PAUSE = 3500;
 
-const CREATE_URL = "/cover-letter/create";
+
 
 const TOTAL = COVER_LETTER_TEMPLATES.length;
 
@@ -73,10 +73,7 @@ const PRIMARY_BUTTON = `
    TEMPLATE CARD
 ========================================================= */
 
-function CoverLetterCard({ template }) {
-  const templateURL =
-    `${CREATE_URL}?template=${encodeURIComponent(template.id)}`;
-
+function CoverLetterCard({ template, onChoose }) {
   return (
     <article
       className="
@@ -153,8 +150,8 @@ function CoverLetterCard({ template }) {
             [@media(hover:hover)]:sm:flex
           "
         >
-          <Link
-            href={templateURL}
+          <button type="button" aria-haspopup="dialog"
+            onClick={() => onChoose(template)}
             aria-label={`Use ${template.name} template`}
             className={`
               inline-flex
@@ -189,7 +186,7 @@ function CoverLetterCard({ template }) {
               strokeWidth={2}
               aria-hidden="true"
             />
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -243,8 +240,8 @@ function CoverLetterCard({ template }) {
           MOBILE / TOUCH CTA
       =============================================== */}
 
-      <Link
-        href={templateURL}
+      <button type="button" aria-haspopup="dialog"
+        onClick={() => onChoose(template)}
         aria-label={`Use ${template.name} template`}
         className={`
           mx-auto
@@ -276,7 +273,7 @@ function CoverLetterCard({ template }) {
           strokeWidth={2}
           aria-hidden="true"
         />
-      </Link>
+      </button>
     </article>
   );
 }
@@ -350,6 +347,7 @@ function NavigationButton({ direction, onClick }) {
 ========================================================= */
 
 export default function CoverLetterCarousel() {
+  const [selected, setSelected] = useState(null);
   const scrollRef = useRef(null);
 
   const initializedRef = useRef(false);
@@ -764,7 +762,7 @@ export default function CoverLetterCarousel() {
   ===================================================== */
 
   useEffect(() => {
-    if (!isReady || isPaused || TOTAL <= 1) {
+    if (!isReady || selected || isPaused || TOTAL <= 1) {
       return;
     }
 
@@ -797,6 +795,7 @@ export default function CoverLetterCarousel() {
   }, [
     isReady,
     isPaused,
+    selected,
     move,
   ]);
 
@@ -1101,8 +1100,8 @@ export default function CoverLetterCarousel() {
 
         {/* MAIN CTA */}
 
-        <Link
-          href={CREATE_URL}
+        <button type="button" aria-haspopup="dialog"
+          onClick={() => setSelected(COVER_LETTER_TEMPLATES[activeIndex] || COVER_LETTER_TEMPLATES[0])}
           className={`
             group
 
@@ -1143,7 +1142,7 @@ export default function CoverLetterCarousel() {
               motion-safe:group-hover:translate-x-1
             "
           />
-        </Link>
+        </button>
       </div>
 
       {/* ===============================================
@@ -1324,6 +1323,7 @@ export default function CoverLetterCarousel() {
               "
             >
               <CoverLetterCard
+                onChoose={setSelected}
                 template={template}
               />
             </div>
@@ -1444,6 +1444,7 @@ export default function CoverLetterCarousel() {
       >
         Swipe to explore cover letter designs
       </p>
+      {selected && <LetterStart template={selected} close={() => setSelected(null)} />}
     </section>
   );
 }

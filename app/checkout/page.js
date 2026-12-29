@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import CheckoutContent from "./checkoutContent";
+import CheckoutContent from "./CheckoutContent";
 import Loading from "../loading";
 
 export default function CheckoutPage() {

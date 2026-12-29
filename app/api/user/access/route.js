@@ -286,13 +286,22 @@ export async function PUT(request) {
       return respond("Passwords do not match.");
     }
 
-    if (
-      password &&
-      (password.length < 6 || Buffer.byteLength(password, "utf8") > 72)
-    ) {
-      return respond(
-        "Password must have at least 6 characters and at most 72 bytes."
-      );
+      if (password) {
+      if (password.length < 8) {
+        return respond("Password must be at least 8 characters.");
+      }
+
+      if (!/[A-Z]/.test(password)) {
+        return respond("Password must contain at least one uppercase letter.");
+      }
+
+      if (!/[0-9]/.test(password)) {
+        return respond("Password must contain at least one number.");
+      }
+
+      if (Buffer.byteLength(password, "utf8") > 72) {
+        return respond("Password must not exceed 72 bytes.");
+      }
     }
 
     if (

@@ -515,52 +515,45 @@ function LoginSuccessPopup({
         </div>
 
         {/* TITLE */}
-
-        <h2
-          id="login-success-title"
-          className="
-            mt-5
-            text-[28px]
-            font-semibold
-            leading-tight
-            tracking-[-0.05em]
-            text-text-primary
-            sm:text-[31px]
-          "
-        >
-          You're signed in!
-        </h2>
+<h2
+  id="login-success-title"
+  style={{
+    fontSize: "30px",
+    lineHeight: "1.3",
+  }}
+  className="mt-5 font-semibold tracking-[-0.03em] text-text-primary"
+>
+  You're signed in!
+</h2>
 
         {/* DESCRIPTION */}
 
-        <p
-          id="login-success-description"
-          className="
-            mx-auto mt-3
-            max-w-[340px]
-            text-[14px]
-            leading-[1.8]
-            text-text-secondary
-          "
-        >
-          {firstName ? (
-            <>
-              Welcome back,{" "}
-              <span className="font-semibold text-text-primary">
-                {firstName}
-              </span>
-              ! Your account is ready.
-              Continue to your QORLIQ CV
-              experience.
-            </>
-          ) : (
-            <>
-              Login successful! Your
-              account is ready. Continue
-              to your QORLIQ CV experience.
-            </>
-          )}
-        </p>
+   <p
+  id="login-success-description"
+  style={{
+    fontSize: "12px",
+    lineHeight: "1.6",
+  }}
+  className="mx-auto mt-3 max-w-[340px] text-text-secondary"
+>
+  {firstName ? (
+    <>
+      Welcome back,{" "}
+      <span
+        style={{ fontSize: "inherit" }}
+        className="font-semibold text-text-primary"
+      >
+        {firstName}
+      </span>
+      ! Your account is ready. Continue to your QORLIQ CV experience.
+    </>
+  ) : (
+    <>
+      Login successful! Your account is ready. Continue to your
+      QORLIQ CV experience.
+    </>
+  )}
+</p>
 
         {/* DONE BUTTON */}
 
@@ -1791,21 +1784,24 @@ const handleVerifyOTP = async (event) => {
 
                 {/* HEADING */}
 
-                <h2
-                  className="
-                    mt-6
-                    text-[27px]
-                    font-semibold
-                    leading-tight
-                    tracking-[-0.045em]
-                    text-text-primary
-                    sm:text-[31px]
-                  "
-                >
-                  {mode === "login"
-                    ? "Welcome back"
-                    : "Create your account"}
-                </h2>
+            {/* HEADING */}
+
+<h2
+  className="
+    mt-6
+    text-[20px]!
+    sm:text-[22px]!
+    lg:text-[24px]!
+    font-semibold
+    leading-tight
+    tracking-[-0.03em]
+    text-text-primary
+  "
+>
+  {mode === "login"
+    ? "Welcome back"
+    : "Create your account"}
+</h2>
 
                 {/* DESCRIPTION */}
 

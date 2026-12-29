@@ -69,6 +69,14 @@ const EASE = [0.22, 1, 0.36, 1];
    REUSABLE UI STYLES
 ============================================================ */
 
+/* Same heading sizes as the dashboard home page. */
+const headingSize = {
+  popup: { fontSize: "clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem)", lineHeight: 1.3 },
+  hero: { fontSize: "clamp(2.0625rem, 1.6rem + 2vw, 2.875rem)", lineHeight: 1.2 },
+  section: { fontSize: "clamp(1.3125rem, 1.15rem + 0.7vw, 1.625rem)", lineHeight: 1.3 },
+  item: { fontSize: "1rem", lineHeight: 1.4 },
+};
+
 const UI = {
   primaryButton: `
     inline-flex
@@ -826,14 +834,12 @@ function MyCVsContent() {
             <div className="min-w-0">
               <h2
                 id="cv-workspace-heading"
+                style={headingSize.section}
                 className="
-                  text-[17px]
                   font-semibold
                   tracking-[-0.03em]
 
                   text-[var(--qd-text-primary)]
-
-                  sm:text-[18px]
                 "
               >
                 Your documents
@@ -842,7 +848,7 @@ function MyCVsContent() {
               <p
                 className="
                   mt-1.5
-                  text-[12px]
+                  text-[14px]
                   text-[var(--qd-text-secondary)]
                 "
               >
@@ -1355,6 +1361,7 @@ function MyCVsHeader({
           {/* HEADING */}
 
           <motion.h1
+            style={headingSize.hero}
             initial={
               reducedMotion
                 ? false
@@ -1379,11 +1386,8 @@ function MyCVsHeader({
             className="
               max-w-[600px]
 
-              text-[clamp(28px,3vw,41px)]
-
               font-semibold
-              leading-[1.16]
-              tracking-[-0.055em]
+              tracking-[-0.035em]
 
               text-[var(--qd-text-primary)]
             "
@@ -2507,17 +2511,17 @@ function CVRow({
           {/* TITLE */}
 
           <h2
+            style={headingSize.item}
             title={cv.title}
             className="
               block
               w-full
               min-w-0
               truncate
-              text-[14px]
+              text-[16px]
               font-semibold
               tracking-[-0.02em]
               text-[var(--qd-text-primary)]
-              sm:text-[15px]
             "
           >
             {cv.title}
@@ -2544,7 +2548,7 @@ function CVRow({
                 max-w-full
                 items-center
                 gap-1.5
-                text-[11px]
+                text-[13px]
                 text-[var(--qd-text-secondary)]
               "
             >
@@ -2566,7 +2570,7 @@ function CVRow({
                 shrink-0
                 items-center
                 gap-1.5
-                text-[11px]
+                text-[13px]
                 text-[var(--qd-text-muted)]
               "
             >
@@ -3104,16 +3108,8 @@ function DeleteConfirmationModal({
 
         <h2
           id={titleId}
-          className="
-            mt-6
-
-            text-[23px]
-            font-semibold
-            leading-tight
-            tracking-[-0.045em]
-
-            text-[var(--qd-text-primary)]
-          "
+          style={headingSize.popup}
+          className="mt-6 font-semibold tracking-[-0.03em] text-[var(--qd-text-primary)]"
         >
           Delete this CV?
         </h2>

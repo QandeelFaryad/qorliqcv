@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { preconnect } from "react-dom";
+import { createPortal, preconnect } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -19,10 +19,28 @@ import CVBuilderFooter from "@/components/CVBuilderFooter";
 // Create the Stripe.js promise only once, outside of React render.
 const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
-// Stable Stripe options avoid payment element reconfiguration during billing edits.
-const PAYMENT_ELEMENT_OPTIONS = {
-  layout: { type: "tabs", defaultCollapsed: false },
-};
+// Keep the same Elements instance during resize, theme and billing updates.
+const TAB_OPTIONS = { layout: { type: "tabs" } };
+const MOBILE_OPTIONS = { layout: { type: "accordion", defaultCollapsed: false, spacedAccordionItems: true } };
+
+function useCheckoutDisplay() {
+  const [display, setDisplay] = useState(null);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 639px)");
+    const sync = () => {
+      const dark = Boolean(document.querySelector("html.dark, body.dark, html[data-theme=dark], body[data-theme=dark]"));
+      setDisplay(old => old?.dark === dark && old.mobile === media.matches ? old : {dark, mobile:media.matches});
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    for (const node of [document.documentElement, document.body]) {
+      observer.observe(node, {attributes:true, attributeFilter:["class","data-theme"]});
+    }
+    media.addEventListener("change",sync);
+    return () => { observer.disconnect(); media.removeEventListener("change",sync); };
+  }, []);
+  return display;
+}
 
 const COUNTRY_OPTIONS = [
   { code: "GB", name: "United Kingdom", flag: "🇬🇧", dialCode: "+44" },
@@ -136,7 +154,7 @@ function PaymentSuccessDialog({ onContinue }) {
     >
       <motion.div
         aria-hidden="true"
-        className="absolute inset-0 bg-[#07183F]/60 backdrop-blur-[3px]"
+        className="absolute inset-0 bg-[#061747]/60 backdrop-blur-[3px]"
         initial={{ opacity: reduceMotion ? 1 : 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: reduceMotion ? 0 : 0.3 }}
@@ -161,10 +179,10 @@ function PaymentSuccessDialog({ onContinue }) {
         className="relative z-10 w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border border-b-0 border-border bg-surface px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-5 text-center shadow-[0_-14px_65px_rgba(7,24,63,0.22)] sm:max-w-[440px] sm:rounded-[26px] sm:border sm:px-9 sm:py-10 sm:shadow-[0_24px_75px_rgba(7,24,63,0.28)]"
       >
         <div aria-hidden="true" className="mx-auto mb-5 h-1.5 w-12 rounded-full bg-border-strong sm:hidden" />
-        <div className="mx-auto flex h-[76px] w-[76px] items-center justify-center rounded-full bg-emerald-50 ring-[9px] ring-emerald-500/10 dark:bg-emerald-500/10">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 ring-[9px] ring-emerald-500/10 dark:bg-emerald-500/10">
           <CheckCircle2 size={39} strokeWidth={1.7} className="text-emerald-600 dark:text-emerald-400" />
         </div>
-        <h2 id="payment-success-title" className="mt-7 text-[27px] font-bold tracking-[-0.045em] text-text-primary">
+        <h2 id="payment-success-title" className="mt-5 text-[23px] leading-tight font-semibold tracking-[-0.025em] sm:text-[26px] text-text-primary">
           Payment Successful!
         </h2>
         <p id="payment-success-description" className="mt-3 text-[14px] leading-7 text-text-secondary">
@@ -174,7 +192,7 @@ function PaymentSuccessDialog({ onContinue }) {
           ref={continueRef}
           type="button"
           onClick={onContinue}
-          className="mt-8 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#07183F] px-5 text-sm font-semibold text-white transition-colors  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-accent dark:text-[#07183F]"
+          className="mt-8 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#061747] px-5 text-sm font-semibold text-white transition-colors  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-accent dark:text-[#061747]"
         >
           Continue <ArrowRight size={17} />
         </button>
@@ -189,29 +207,29 @@ function PaymentSuccessDialog({ onContinue }) {
 function BillingInput({ label, value, onChange, type = "text", placeholder = "", required = false, autoComplete }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-[12px] font-semibold text-text-primary">{label}{required && <span className="ml-0.5 text-red-500">*</span>}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-text-primary">{label}{required && <span className="ml-0.5 text-red-500">*</span>}</span>
       <input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} required={required} autoComplete={autoComplete}
-        className="h-11 w-full min-w-0 rounded-xl border border-border-strong bg-background px-3.5 text-[14px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent focus:ring-2 focus:ring-accent/15" />
+        className="h-12 sm:h-11 w-full min-w-0 rounded-[9px] border border-border-strong bg-background px-3 text-[16px] sm:text-[15px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent focus:ring-2 focus:ring-accent/15" />
     </label>
   );
 }
 
 function BillingFields({ form, updateField, updateCountry }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
       <BillingInput label="First name" value={form.firstName} onChange={(value) => updateField("firstName", value)} required autoComplete="given-name" />
       <BillingInput label="Last name" value={form.lastName} onChange={(value) => updateField("lastName", value)} required autoComplete="family-name" />
       <div className="sm:col-span-2"><BillingInput label="Email address" value={form.email} onChange={(value) => updateField("email", value)} type="email" required autoComplete="email" placeholder="you@example.com" /></div>
       <label className="block min-w-0">
-        <span className="mb-1.5 block text-[12px] font-semibold text-text-primary">Mobile number<span className="ml-0.5 text-red-500">*</span></span>
-        <div className="flex h-11 min-w-0 overflow-hidden rounded-xl border border-border-strong bg-background focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
-          <span className="flex shrink-0 items-center gap-1.5 border-r border-border px-3 text-[13px] text-text-secondary">{form.mobileCountryFlag} {form.mobileCountryCode}</span>
-          <input type="tel" value={form.mobileNumber} onChange={(e) => updateField("mobileNumber", e.target.value.replace(/[^\d\s-]/g, ""))} required autoComplete="tel-national" placeholder="Mobile number" className="min-w-0 flex-1 bg-transparent px-3 text-[14px] text-text-primary outline-none placeholder:text-text-muted" />
+        <span className="mb-1.5 block text-[13px] font-medium text-text-primary">Mobile number<span className="ml-0.5 text-red-500">*</span></span>
+        <div className="flex h-12 sm:h-11 min-w-0 overflow-hidden rounded-[9px] border border-border-strong bg-background focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+          <span className="flex shrink-0 items-center gap-1.5 border-r border-border px-2.5 text-[13px] text-text-secondary">{form.mobileCountryFlag} {form.mobileCountryCode}</span>
+          <input type="tel" value={form.mobileNumber} onChange={(e) => updateField("mobileNumber", e.target.value.replace(/[^\d\s-]/g, ""))} required autoComplete="tel-national" placeholder="Mobile number" className="min-w-0 flex-1 bg-transparent px-3 text-[16px] sm:text-[15px] text-text-primary outline-none placeholder:text-text-muted" />
         </div>
       </label>
       <label className="block min-w-0">
-        <span className="mb-1.5 block text-[12px] font-semibold text-text-primary">Country<span className="ml-0.5 text-red-500">*</span></span>
-        <select value={form.country} onChange={(e) => updateCountry(e.target.value)} className="h-11 w-full min-w-0 rounded-xl border border-border-strong bg-background px-3 text-[14px] text-text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent/15" required>
+        <span className="mb-1.5 block text-[13px] font-medium text-text-primary">Country<span className="ml-0.5 text-red-500">*</span></span>
+        <select value={form.country} onChange={(e) => updateCountry(e.target.value)} className="h-12 sm:h-11 w-full min-w-0 rounded-[9px] border border-border-strong bg-background px-3 text-[16px] sm:text-[15px] text-text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent/15" required>
           {COUNTRY_OPTIONS.map((country) => <option key={country.code} value={country.code}>{country.flag} {country.name}</option>)}
         </select>
       </label>
@@ -226,13 +244,13 @@ function BillingFields({ form, updateField, updateCountry }) {
 function OrderSummary({ plan, isSubscription }) {
   const reduceMotion = useReducedMotion();
   return (
-    <motion.aside initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.48, delay: reduceMotion ? 0 : 0.1, ease: [0.22, 1, 0.36, 1] }} className="rounded-[22px] border border-border bg-surface p-5 shadow-[0_6px_28px_rgba(7,24,63,0.04)] sm:p-6 lg:sticky lg:top-6">
+    <motion.aside initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.48, delay: reduceMotion ? 0 : 0.1, ease: [0.22, 1, 0.36, 1] }} className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:row-span-2">
       <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-text-muted">Order summary</p>
-      <h2 className="mt-3 text-[22px] font-bold tracking-[-0.035em] text-text-primary">{plan.name}</h2>
+      <h2 className="mt-2 break-words text-[18px] font-semibold leading-snug tracking-[-0.02em] sm:text-[20px] text-text-primary">{plan.name}</h2>
       <p className="mt-1 text-[13px] leading-6 text-text-secondary">{plan.smallText || (isSubscription ? "Recurring subscription" : "One-time payment")}</p>
-      <div className="mt-5 flex items-end justify-between border-y border-border py-5">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-border py-3">
         <span className="text-[13px] font-semibold text-text-secondary">Total</span>
-        <strong className="text-[31px] font-bold tracking-[-0.06em] text-text-primary">{plan.price}</strong>
+        <strong className="text-[24px] font-semibold tracking-[-0.035em] sm:text-[27px] text-text-primary">{plan.price}</strong>
       </div>
       <p className="mt-4 text-[12px] font-semibold text-text-primary">{isSubscription ? "Subscription plan" : "One-time access"}</p>
       <div className="mt-4 space-y-3">
@@ -337,27 +355,50 @@ export default function CheckoutContent() {
 
   // Deferred Stripe Elements: render payment methods immediately, without
   // creating a PaymentIntent or subscription before the billing form is ready.
+  const display = useCheckoutDisplay();
+  const [submitHost, setSubmitHost] = useState(null);
   const stripeAppearance = useMemo(() => {
     const amount = getPlanAmountPence(selectedPlan);
-    if (!selectedPlan || amount < 50) return null;
+    if (!display || !selectedPlan || amount < 50) return null;
+    const {dark, mobile} = display;
+    const brand = dark ? "#00d5df" : "#061747";
     return {
-    mode: isSubscription ? "subscription" : "payment",
-amount,
-currency: "gbp",
+      mode: isSubscription ? "subscription" : "payment",
+      amount,
+      currency: "gbp",
       appearance: {
-        theme: "stripe",
+        theme: dark ? "night" : "stripe",
         variables: {
-          colorPrimary: "#0F8F8B", colorBackground: "#ffffff", colorText: "#07183F",
-          colorDanger: "#DC2626", borderRadius: "11px",
-          fontFamily: "Inter, system-ui, sans-serif", spacingUnit: "4px",
+          colorPrimary: brand, colorBackground: dark ? "#111b2c" : "#ffffff",
+          colorText: dark ? "#F1F5F9" : "#061747",
+          colorTextSecondary: dark ? "#B9C6D8" : "#475569",
+          colorDanger: dark ? "#FDA4AF" : "#B42332",
+          borderRadius: "9px", fontFamily: "system-ui, sans-serif",
+          fontSizeBase: mobile ? "16px" : "15px", spacingUnit: mobile ? "3px" : "4px",
         },
         rules: {
-          ".Input": { border: "1px solid #DDE3E9", padding: "13px" },
-          ".Input:focus": { borderColor: "#0F8F8B", boxShadow: "0 0 0 3px rgba(15,143,139,.12)" },
+          ".Label": { fontWeight: "500", fontSize: "13px", marginBottom: "6px" },
+          ".Input": {
+            border: dark ? "1px solid #40506a" : "1px solid #D4DCE6",
+            fontSize: mobile ? "16px" : "15px", padding: mobile ? "11px 10px" : "10px 12px",
+            boxShadow: "none"
+          },
+          ".Input:focus": {
+            borderColor: brand,
+            boxShadow: dark ? "0 0 0 3px rgba(0,213,223,.14)" : "0 0 0 3px rgba(6,23,71,.10)"
+          },
+          ".AccordionItem": {
+            backgroundColor: dark ? "#111b2c" : "#ffffff",
+            border: dark ? "1px solid #40506a" : "1px solid #d4dce6",
+            borderRadius: "10px", boxShadow: "none",
+          },
+          ".AccordionItem--selected": { borderColor: brand, boxShadow: "none" },
+          ".Tab": { boxShadow: "none", padding: "10px" },
+          ".Tab--selected": { borderColor: brand, boxShadow: "none" },
         },
       },
     };
-  }, [selectedPlan, isSubscription]);
+  }, [selectedPlan, isSubscription, display]);
 
   const markSuccess = useCallback((intentId) => {
     if (verified) return;
@@ -372,37 +413,110 @@ currency: "gbp",
   return (
     <>
     <PricingHeader/>
-    <main className="min-h-screen bg-background text-text-primary">
+    <main id="qorliq-checkout-v4" className="min-h-screen bg-background text-text-primary">
+      <style>{`
+        #qorliq-checkout-v4 {
+          --title-size: 25px;
+          --popup-size: 23px;
+          --section-size: 18px;
+          --plan-size: 18px;
+          --price-size: 22px;
+        }
+        #qorliq-checkout-v4 h1,
+        #qorliq-checkout-v4 h2 {
+          font-size: var(--section-size) !important;
+          line-height: 1.3 !important;
+          font-weight: 600 !important;
+          letter-spacing: -0.015em !important;
+        }
+        #qorliq-checkout-v4 h1 { font-size: var(--title-size) !important; }
+        #qorliq-checkout-v4 #payment-success-title {
+          font-size: var(--popup-size) !important;
+          text-wrap: balance;
+        }
+        #qorliq-checkout-v4 aside h2 { font-size: var(--plan-size) !important; }
+        #qorliq-checkout-v4 aside strong { font-size: var(--price-size) !important; }
+        /* Keep the Stripe mount chain on a single full-width track.
+           Stripe still controls the frame height, validation and authentication. */
+        #qorliq-checkout-v4 #payment-section,
+        #qorliq-checkout-v4 .payment-slot,
+        #qorliq-checkout-v4 #qorliq-payment-form,
+        #qorliq-checkout-v4 #qorliq-payment-form > .payment-host,
+        #qorliq-checkout-v4 .qorliq-stripe,
+        #qorliq-checkout-v4 .qorliq-stripe > div {
+          box-sizing: border-box;
+          display: block !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          align-self: stretch;
+          justify-self: stretch;
+        }
+        #qorliq-checkout-v4 #qorliq-payment-form,
+        #qorliq-checkout-v4 .payment-host,
+        #qorliq-checkout-v4 .qorliq-stripe {
+          padding: 0 !important;
+          margin: 0 !important;
+          border: 0 !important;
+        }
+        #qorliq-checkout-v4 .qorliq-stripe > div > iframe:not([aria-hidden="true"]),
+        #qorliq-checkout-v4 .qorliq-stripe > iframe:not([aria-hidden="true"]) {
+          box-sizing: border-box;
+          width: 100% !important;
+          min-width: 100% !important;
+          max-width: 100% !important;
+        }
+        @media (min-width: 640px) {
+          #qorliq-checkout-v4 {
+            --title-size: 30px;
+            --popup-size: 26px;
+            --section-size: 20px;
+            --plan-size: 20px;
+            --price-size: 24px;
+          }
+        }
+     @media (max-width: 639px) {
+  #qorliq-checkout-v4 #payment-section {
+    padding: 14px 0 16px;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    background: transparent;
+  }
+}
+          #qorliq-checkout-v4 #payment-heading { margin: 0; }
+        }
+      `}</style>
       <TopNotification key={notice?.id || "empty"} notice={notice} onDismiss={dismissNotice} />
       {verified && successUrl && <PaymentSuccessDialog onContinue={continueAfterPayment} />}
-      <div className="mx-auto w-full max-w-[1200px] px-4 pb-28 pt-7 sm:px-6 sm:pb-16 sm:pt-10 lg:px-8 lg:pt-12">
+      <div className="mx-auto w-full max-w-[1140px] px-3 pb-8 pt-5 sm:px-6 sm:pb-12 sm:pt-7 lg:px-8 lg:pt-8">
         {!selectedPlan ? (
           <div className="mx-auto max-w-lg rounded-2xl border border-border bg-surface p-8 text-center">
             <AlertCircle size={32} className="mx-auto text-red-500" />
-            <h1 className="mt-4 text-xl font-semibold">CV plan not found</h1>
+            <h1 className="mt-4 text-[18px] sm:text-[20px] font-semibold">CV plan not found</h1>
             <p className="mt-2 text-sm text-text-secondary">Please choose one of the available CV Builder plans.</p>
-            <Link href="/pricing" className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#07183F] px-5 text-sm font-semibold text-white">Back to pricing</Link>
+            <Link href="/pricing" className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#061747] px-5 text-sm font-semibold text-white">Back to pricing</Link>
           </div>
         ) : (
           <>
-            <motion.div initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] }} className="mb-7 sm:mb-9">
-              <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-text-muted"><LockKeyhole size={14} className="text-accent" /> Secure checkout</span>
-              <h1 className="mt-2 text-[30px] font-bold tracking-[-0.055em] sm:text-[38px]">Complete your purchase</h1>
-              <p className="mt-2 text-[14px] text-text-secondary">Review your details and pay securely to unlock your CV.</p>
+            <motion.div initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] }} className="mb-5 sm:mb-6">
+              <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-text-muted"><LockKeyhole size={14} className="text-[#061747] dark:text-accent" /> Secure checkout</span>
+              <h1 className="mt-1.5 text-[25px] font-semibold leading-tight tracking-[-0.015em] sm:text-[30px]">Complete your purchase</h1>
+              <p className="mt-1.5 text-[13px] leading-5 sm:text-[14px] text-text-secondary">Review your details and pay securely to unlock your CV.</p>
             </motion.div>
-            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-7">
-              <div className="min-w-0 space-y-5">
-                <motion.section initial={false} id="payment-section" aria-labelledby="payment-heading" className="scroll-mt-6 rounded-[22px] border border-border bg-surface p-4 shadow-[0_6px_28px_rgba(7,24,63,0.04)] sm:p-6">
-                  <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-x-6 lg:gap-y-4">
+              <div className="min-w-0 space-y-4">
+                <motion.section initial={false} id="payment-section" aria-labelledby="payment-heading" className="scroll-mt-6 min-w-0 rounded-2xl border border-border bg-surface p-3 shadow-sm min-[375px]:p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                     <div>
-                      <h2 id="payment-heading" className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.03em]"><CreditCard size={19} className="text-accent" /> Payment details</h2>
-                      <p className="mt-1 text-[12px] text-text-secondary">Secure payment powered by Stripe</p>
+                      <h2 id="payment-heading" className="flex items-center gap-2 text-[18px] font-semibold leading-snug tracking-[-0.015em] sm:text-[20px]"><CreditCard size={18} className="text-[#061747] dark:text-accent" /> Payment details</h2>
+                      <p className="mt-1 text-[12px] text-text-secondary">Secure payment via Stripe</p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"><ShieldCheck size={13} /> Secure</span>
+                    <span className="hidden min-[375px]:inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"><ShieldCheck size={13} /> Secure</span>
                   </div>
-                  <div className="mt-5 min-h-[205px]">
+                  <div className="payment-slot mt-4 w-full min-w-0">
                     {status === "unauthenticated" ? (
-                      <div className="flex min-h-[180px] flex-col items-center justify-center text-center">
+                      <div className="flex min-h-[96px] flex-col items-center justify-center text-center">
                         <InlineSpinner className="text-accent" />
                         <p className="mt-3 text-[13px] text-text-secondary">Redirecting to login…</p>
                       </div>
@@ -411,25 +525,27 @@ currency: "gbp",
                     ) : stripeAppearance ? (
                       <Elements key={JSON.stringify([planId, cvId, template])} stripe={stripePromise} options={stripeAppearance}>
                         <StripePaymentForm
+                          submitHost={submitHost} mobile={display.mobile}
                           planId={planId} cvId={cvId} template={template}
                           isSubscription={isSubscription} customerForm={customerForm}
                           onError={notify} onVerified={markSuccess} checkingAccount={status !== "authenticated" || !userEmail} disabled={verified}
                         />
                       </Elements>
                     ) : (
-                      <div role="status" className="flex min-h-[175px] items-center justify-center gap-3 rounded-xl border border-border bg-background-soft text-[13px] text-text-secondary"><InlineSpinner className="text-accent" /> Initializing secure payment…</div>
+                      <div role="status" className="flex min-h-[96px] items-center justify-center gap-3 rounded-xl border border-border bg-background-soft text-[13px] text-text-secondary"><InlineSpinner className="text-accent" /> Initializing secure payment…</div>
                     )}
                   </div>
                 </motion.section>
-                <motion.section initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.1 }} transition={{ duration: reduceMotion ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }} aria-labelledby="billing-heading" className="rounded-[22px] border border-border bg-surface p-4 shadow-[0_6px_28px_rgba(7,24,63,0.04)] sm:p-6">
-                  <div className="mb-5 border-b border-border pb-4">
-                    <h2 id="billing-heading" className="text-[17px] font-bold tracking-[-0.03em]">Billing information</h2>
+                <motion.section initial={false} aria-labelledby="billing-heading" className="min-w-0 rounded-2xl border border-border bg-surface p-3 shadow-sm min-[375px]:p-4 sm:p-5">
+                  <div className="mb-4 border-b border-border pb-3">
+                    <h2 id="billing-heading" className="text-[18px] font-semibold leading-snug tracking-[-0.015em] sm:text-[20px]">Billing information</h2>
                     <p className="mt-1 text-[12px] text-text-secondary">Complete these details before confirming your payment.</p>
                   </div>
                   <BillingFields form={customerForm} updateField={updateField} updateCountry={updateCountry} />
                 </motion.section>
               </div>
               <OrderSummary plan={selectedPlan} isSubscription={isSubscription} />
+              <div ref={setSubmitHost} className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-2" />
             </div>
           </>
         )}
@@ -440,7 +556,7 @@ currency: "gbp",
   );
 }
 
-function StripePaymentForm({ planId, cvId, template, isSubscription, customerForm, onError, onVerified, checkingAccount, disabled }) {
+function StripePaymentForm({ submitHost, mobile, planId, cvId, template, isSubscription, customerForm, onError, onVerified, checkingAccount, disabled }) {
   const reduceMotion = useReducedMotion();
   const stripe = useStripe();
   const elements = useElements();
@@ -580,14 +696,14 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <div className="relative min-h-[205px] w-full bg-white p-0 dark:rounded-xl dark:p-3">
-        {loadFailed && <button type="button" onClick={() => window.location.reload()} className="rounded-xl border px-4 py-3 text-sm text-[#07183F]">Reload payment form</button>}
+    <form id="qorliq-payment-form" className="w-full min-w-0" onSubmit={handleSubmit} noValidate>
+      <div className={`payment-host relative w-full min-w-0 ${!ready && !loadFailed ? "min-h-[156px]" : ""}`}>
+        {loadFailed && <button type="button" onClick={() => window.location.reload()} className="rounded-xl border px-4 py-3 text-sm text-text-primary">Reload payment form</button>}
         {!ready && !loadFailed && (
           <div
             role="status"
             aria-label="Loading secure payment methods"
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-3 rounded-lg bg-white p-2"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-3 rounded-lg bg-surface p-1"
           >
             <div className="h-4 w-36 animate-pulse rounded bg-slate-100" />
             <div className="h-11 w-full animate-pulse rounded-lg bg-slate-100" />
@@ -596,19 +712,21 @@ function StripePaymentForm({ planId, cvId, template, isSubscription, customerFor
           </div>
         )}
         <PaymentElement
+          className="qorliq-stripe"
           onReady={() => { setReady(true); setLoadFailed(false); report("Payment form ready", mountedAt.current); }}
           onLoadError={(event) => { setLoadFailed(true); setReady(false); onError(event.error?.message || "Payment options failed to load."); }}
-          options={PAYMENT_ELEMENT_OPTIONS}
+          options={mobile ? MOBILE_OPTIONS : TAB_OPTIONS}
         />
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-[90] border-t border-border bg-surface/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_30px_rgba(7,24,63,0.08)] backdrop-blur-lg sm:static sm:mt-5 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none">
-      <motion.button type="submit" disabled={checkingAccount || !ready || !stripe || !elements || processing || disabled || confirmedRef.current}
+      {submitHost && createPortal(
+        <div className="w-full min-w-0 pb-[env(safe-area-inset-bottom)]">
+      <motion.button type="submit" form="qorliq-payment-form" disabled={checkingAccount || !ready || !stripe || !elements || processing || disabled || confirmedRef.current}
         whileHover={reduceMotion ? undefined : { scale: 1.01 }} whileTap={reduceMotion ? undefined : { scale: 0.985 }} transition={{ duration: reduceMotion ? 0 : 0.18 }}
-        className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#07183F] px-4 text-[14px] font-semibold text-white transition-colors  disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent dark:text-[#07183F]">
-        {processing ? <><InlineSpinner /> {stage}</> : locked ? stage : checkingAccount ? "Checking your account…" : <><LockKeyhole size={16} /> {isSubscription ? "Order now · Start subscription" : "Order now · Confirm payment"} <ArrowRight size={16} /></>}
+        className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#061747] px-3 py-3 text-[14px] leading-5 sm:text-[15px] font-semibold text-white transition-colors  disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent dark:text-[#061747]">
+        {processing ? <><InlineSpinner /> {stage}</> : locked ? stage : checkingAccount ? "Checking your account…" : <><LockKeyhole size={16} /> {isSubscription ? "Start subscription" : "Confirm payment"} <ArrowRight size={16} /></>}
       </motion.button>
-      </div>
-      <p className="mt-3 text-center text-[11px] text-text-muted">Encrypted payment · Securely processed by Stripe</p>
+        </div>, submitHost
+      )}
     </form>
   );
 }

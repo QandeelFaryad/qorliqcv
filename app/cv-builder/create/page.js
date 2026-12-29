@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSession, signIn, useSession } from "next-auth/react";
 import "./builder-ui.css";
@@ -220,35 +220,22 @@ function reviewPersonalFields(data) {
 }
 
 const steps = [
-  {
-    title: "Personal Details",
-    desc: "Add contact details, choose template and upload photo.",
-  },
-  {
-    title: "Professional Summary",
-    desc: "Write your summary or choose a suggested professional description.",
-  },
-  {
-    title: "Work Experience",
-    desc: "Add jobs, companies, dates and suggested responsibilities.",
-  },
-  {
-    title: "Education",
-    desc: "Add qualifications, institutions and education details.",
-  },
-  {
-    title: "Skills & Languages",
-    desc: "Add skills with levels and languages with proficiency.",
-  },
-  {
-    title: "Projects & Achievements",
-    desc: "Add projects, career highlights and achievements.",
-  },
-  {
-    title: "Certifications & Extra",
-    desc: "Add certificates, hobbies, references and additional fields.",
-  },
-];
+  ["Contacts", "Personal Details", "Add your up-to-date contact information so employers and recruiters can easily reach you."],
+  ["Summary", "Summary", "Write a short introduction that highlights your experience, key skills and career goals."],
+  ["Experience", "Experience", "List your work experience starting with the most recent position first."],
+  ["Education", "Education", "Add your education details, including any qualifications in progress."],
+  ["Skills", "Skills", "Add your most relevant professional skills, languages and strengths."],
+  ["Projects", "Projects & Achievements", "Show what you worked on, your contribution and the results."],
+  ["Finalize", "Additional Sections", "Add certifications, interests, references or any extra details you want recruiters to see."],
+].map(([short, title, desc]) => ({ short, title, desc }));
+
+function focusField(root, reveal = false) {
+  const field = Array.from(root?.querySelectorAll('input:not([type=file],[type=range],[type=checkbox]),textarea,[contenteditable=true]') || [])
+    .find(el => !el.disabled && el.getClientRects().length);
+  field?.focus({ preventScroll: true });
+  if (reveal) field?.scrollIntoView({block: "nearest"});
+}
+
 
 
 
@@ -820,40 +807,66 @@ function CreateCVContent() {
   const fileInputRef = useRef(null);
   const builderRef = useRef(null);
 
-useEffect(() => {
-  const builder = builderRef.current;
+  // Use the visible browser area, including when a mobile keyboard overlays the layout.
+  useLayoutEffect(() => {
+    const root = builderRef.current;
+    if (!root) return;
+    const viewport = window.visualViewport;
+    let frame = 0;
+    let reveal = false;
+    let previousHeight = 0;
 
-  if (!builder) return;
-
-  const updateHeight = () => {
-    const top = builder.getBoundingClientRect().top;
-
-    const height = Math.max(
-      0,
-      window.innerHeight - top
-    );
-
-    builder.style.height = `${height}px`;
-  };
-
-  updateHeight();
-
-  window.addEventListener("resize", updateHeight);
-
-  window.visualViewport?.addEventListener(
-    "resize",
-    updateHeight
-  );
-
-  return () => {
-    window.removeEventListener("resize", updateHeight);
-
-    window.visualViewport?.removeEventListener(
-      "resize",
-      updateHeight
-    );
-  };
-}, []);
+    const measure = () => {
+      frame = 0;
+      if (viewport && viewport.scale > 1.01) return;
+      const top = root.getBoundingClientRect().top;
+      const visibleTop = viewport?.offsetTop || 0;
+      const bottom = visibleTop + (viewport?.height || window.innerHeight);
+      const height = Math.floor(bottom - top);
+      if (height <= 0) return;
+      if (height !== previousHeight) {
+        root.style.setProperty("--qb-height", height + "px");
+        previousHeight = height;
+      }
+      root.toggleAttribute("data-short", bottom - Math.max(top, visibleTop) < 430);
+      if (!reveal) return;
+      reveal = false;
+      const input = document.activeElement;
+      const pane = root.querySelector(".builder-editor-scroll");
+      if (!pane?.contains(input) || !input.matches("input,textarea,select,[contenteditable=true]")) return;
+      const bounds = pane.getBoundingClientRect();
+      const field = input.getBoundingClientRect();
+      const start = Math.max(bounds.top, visibleTop) + 8;
+      const end = bounds.bottom - 8;
+      if (field.top < start) pane.scrollTop += field.top - start;
+      else if (field.bottom > end && field.height <= end - start) pane.scrollTop += field.bottom - end;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const resize = () => { reveal = true; schedule(); };
+    measure();
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", schedule, {passive:true});
+    viewport?.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", schedule);
+    const observer = new ResizeObserver(schedule);
+    // Recalculate after the surrounding header finishes rendering.
+    for (let node = root; node && node !== document.body; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling === node) break;
+        if (sibling instanceof HTMLElement) observer.observe(sibling);
+      }
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", schedule);
+      viewport?.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", schedule);
+    };
+  }, []);
 
   const [form, setForm] = useState(emptyForm);
   const [importedPersonal, setImportedPersonal] = useState({});
@@ -915,10 +928,25 @@ useEffect(() => {
     [form]
   );
 
-  const progressPercent = Math.round(((currentStep + 1) / steps.length) * 100);
+
   const pageScores = useMemo(() => getPageCompletionScores(form), [form]);
   const totalCvScore = useMemo(() => getTotalCompletionScore(pageScores), [pageScores]);
   const currentPageScore = pageScores[currentStep] || 0;
+
+  useEffect(() => {
+    if (loading || mobileMode !== "edit") return;
+    const frame = requestAnimationFrame(() => {
+      const pane = builderRef.current?.querySelector(".builder-editor-scroll");
+      if (!pane) return;
+      pane.scrollTop = 0;
+      const nav = pane.querySelector("nav");
+      const active = nav.querySelector("[aria-current]");
+      nav.scrollLeft = active.offsetLeft - Math.floor((nav.clientWidth / active.offsetWidth - 0.98) / 2) * active.offsetWidth;
+      focusField(pane.querySelector(".builder-form-card"));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [currentStep, loading, mobileMode]);
+
 
   useEffect(() => {
     const template = searchParams.get("template") || "clean-ats";
@@ -1081,6 +1109,14 @@ useEffect(() => {
   };
 
   const addArrayItem = (arrayName, emptyItem) => {
+    requestAnimationFrame(() => {
+      const cards = builderRef.current?.querySelectorAll('[data-list="' + arrayName + '"]');
+      const last = cards?.[cards.length - 1];
+      if (last) {
+        last.open = true;
+        focusField(last, true);
+      }
+    });
     setForm((prev) => ({
       ...prev,
       [arrayName]: [...prev[arrayName], { ...emptyItem }],
@@ -1134,6 +1170,7 @@ useEffect(() => {
     }));
 
     setSkillInput("");
+    builderRef.current?.querySelector("#qb-skill")?.focus();
   };
 
   const removeSkill = (index) => {
@@ -1384,10 +1421,12 @@ useEffect(() => {
   };
 
   const goNext = () => {
+    setMobileMode("edit");
     setCurrentStep((prev) => Math.min(prev + 1, steps.length - 1));
   };
 
   const goBack = () => {
+    setMobileMode("edit");
     setCurrentStep((prev) => Math.max(prev - 1, 0));
   };
 
@@ -1406,33 +1445,35 @@ useEffect(() => {
 >
 
 
-      <div className="sticky top-0 z-40 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-lg lg:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-2 rounded-xl border border-border bg-background-soft p-1">
-          <button
-            type="button"
-            onClick={() => setMobileMode("edit")}
-            className={`h-11 rounded-lg text-[13px] font-semibold transition ${mobileMode === "edit"
-                ? "bg-accent text-[#07183f] shadow-sm"
-                : "text-text-secondary"
-              }`}
-          >
-            Edit
-          </button>
+      <div className="qb-view-switch shrink-0 z-40 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-lg lg:hidden">
+       <div className="mx-auto grid max-w-lg grid-cols-2 rounded-xl border border-border bg-background-soft p-1">
+  <button
+    type="button"
+    onClick={() => setMobileMode("edit")}
+    className={`h-11 rounded-lg text-[13px] font-semibold transition-colors duration-300 ${
+      mobileMode === "edit"
+        ? "qb-primary"
+        : "text-text-secondary"
+    }`}
+  >
+    Edit
+  </button>
 
-          <button
-            type="button"
-            onClick={() => setMobileMode("preview")}
-            className={`h-11 rounded-lg text-[13px] font-semibold transition ${mobileMode === "preview"
-                ? "bg-accent text-[#07183f] shadow-sm"
-                : "text-text-secondary"
-              }`}
-          >
-            Preview
-          </button>
-        </div>
+  <button
+    type="button"
+    onClick={() => setMobileMode("preview")}
+    className={`h-11 rounded-lg text-[13px] font-semibold transition-colors duration-300 ${
+      mobileMode === "preview"
+        ? "qb-primary"
+        : "text-text-secondary"
+    }`}
+  >
+    Preview
+  </button>
+</div>
       </div>
 
-      <section className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,50%)_minmax(0,50%)]">
+      <section className="qb-workspace" data-mode={mobileMode}>
         <form
           onSubmit={(e) => { e.preventDefault(); requireAuth(() => handleSave(e)); }}
           onKeyDown={(e) => {
@@ -1441,6 +1482,7 @@ useEffect(() => {
             const target = e.target;
 
             if (
+              target.closest?.("button,summary,select") ||
               target.tagName === "TEXTAREA" ||
               target.isContentEditable ||
               target.closest?.("[contenteditable='true']")
@@ -1450,50 +1492,30 @@ useEffect(() => {
 
             e.preventDefault();
           }}
-          className={`builder-editor h-full min-h-0 flex-col overflow-hidden bg-background lg:border-r lg:border-border ${mobileMode === "edit" ? "flex" : "hidden"
+          className={`builder-editor h-full min-h-0 flex-col overflow-hidden bg-background lg:flex lg:border-r lg:border-border ${mobileMode === "edit" ? "flex" : "hidden"
             }`}
         >
           {/* Only the step content scrolls; action buttons remain docked at the bottom. */}
-          <div className="builder-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain dashboard-scrollbar px-3 pb-5 pt-3 sm:px-5 lg:px-6">
-            <div className="mx-auto w-full max-w-[850px]">
-            {/* Seven working steps. Original step indices and handlers unchanged. */}
-            <nav aria-label="CV editor steps" className="builder-steps mb-4 overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
-              <div className="flex min-w-max items-stretch">
-                {steps.map((step, index) => (
-                  <button
-                    key={step.title}
-                    type="button"
-                    onClick={() => setCurrentStep(index)}
-                    aria-current={currentStep === index ? "step" : undefined}
-                    className={`builder-step group relative flex min-h-[65px] min-w-[89px] flex-1 flex-col items-center justify-center gap-2 px-3 py-2.5 text-center transition-colors duration-200 sm:min-w-[89px] ${currentStep === index ? "is-active" : ""}`}
-                  >
-                    <span className="whitespace-nowrap text-[11px] font-semibold tracking-[-0.01em] sm:text-[12px]">{["Contacts", "Summary", "Experience", "Education", "Skills", "Projects", "Finalize"][index]}</span>
-                    <span className="builder-step-dot h-[8px] w-[8px] rounded-full border-[2px]" />
-                  </button>
-                ))}
-              </div>
-            </nav>
-
-            <div className="builder-step-heading mb-4 flex flex-wrap items-center justify-between gap-3 px-1 pt-3">
-              <div>
-                <p className="mb-1 text-[11px] font-semibold tracking-[0.05em] text-text-secondary">Step {currentStep + 1} of {steps.length}</p>
-                <h1 className="text-[clamp(1.65rem,3vw,2.15rem)] font-semibold tracking-[-0.045em] text-text-primary">{steps[currentStep].title}</h1>
-              </div>
-              <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-semibold text-text-secondary">
-                <span className="text-text-primary">{pageScores[currentStep] || 0}%</span> section complete
-              </div>
-            </div>
-            <CVScoreCard
-              pageScores={pageScores}
-              totalCvScore={totalCvScore}
-              currentPageScore={currentPageScore}
-              currentStep={currentStep}
-              setCurrentStep={setCurrentStep}
-            />
+          <div className="builder-editor-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-5 pt-3 sm:px-5 lg:px-6">
+            <div className="qb-main">
+              <nav aria-label="CV editor steps" className="builder-steps">
+                <div>
+                  {steps.map((step, index) => (
+                    <button type="button" key={step.short} onClick={() => setCurrentStep(index)}
+                      aria-current={currentStep === index ? "step" : undefined}>
+                      {step.short}<span aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </nav>
+              <header className="qb-heading">
+                <h1>{steps[currentStep].title}</h1>
+                <p>{steps[currentStep].desc}</p>
+                <span className="sr-only">Section {currentPageScore}% complete. Overall {totalCvScore}%.</span>
+              </header>
             {loading && <div role="status" className="mb-3 rounded-lg border border-border bg-background-soft px-4 py-2 text-sm text-text-secondary">Loading saved CV details…</div>}
 
-            <div className="builder-form-card rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6">
-              {/* Yahan aapke existing steps same rahenge */}
+            <div className="builder-form-card" key={currentStep}>
               {currentStep === 0 && (
                 <BasicInfoStep
                   importedPersonal={importedPersonal}
@@ -1582,54 +1604,6 @@ useEffect(() => {
             </div>
           </div>
 
-          {/* Always visible at the absolute bottom of the left editor pane. */}
-          <div className="builder-actions z-20 shrink-0 border-t border-border bg-surface px-3 py-3 shadow-[0_-8px_25px_rgba(0,0,0,0.035)] sm:px-5 lg:px-6">
-            <div className="mx-auto flex w-full max-w-[850px] items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={currentStep === 0 || saving}
-                onClick={goBack}
-                className="h-12 rounded-lg border border-border-strong bg-surface px-5 text-[13px] font-semibold text-text-primary transition hover:border-accent disabled:opacity-40"
-              >
-                Back
-              </button>
-
-              <div className="flex  gap-3 flex-row">
-                <button
-                  type="button"
-                  onClick={clearForm}
-                  disabled={saving}
-                  className="hidden h-12 rounded-lg border border-border-strong bg-surface px-5 text-[13px] font-semibold text-text-secondary transition hover:border-red-300 hover:text-red-500 disabled:opacity-50 md:block"
-                >
-                  Clear
-                </button>
-
-                {currentStep < steps.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    disabled={saving}
-                    className="h-12 rounded-lg bg-[#07183f] px-8 text-[13px] font-semibold text-white transition hover:bg-[#102b66] disabled:opacity-50 dark:bg-accent dark:text-[#07183f] dark:hover:bg-accent-hover"
-                  >
-                    Continue
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => requireAuth(handleSave)}
-                    disabled={saving}
-                    className="h-12 rounded-lg bg-[#07183f] px-8 text-[13px] font-semibold text-white transition hover:bg-[#102b66] disabled:opacity-50 dark:bg-accent dark:text-[#07183f] dark:hover:bg-accent-hover"
-                  >
-                    {saving
-                      ? "Saving..."
-                      : isEditMode
-                        ? "Update CV"
-                        : "Save & Preview"}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
         </form>
         <aside
           className={`builder-preview h-full min-h-0 overflow-hidden bg-background-soft p-3 sm:p-5 lg:block ${mobileMode === "preview" ? "block" : "hidden"
@@ -1643,7 +1617,7 @@ useEffect(() => {
               </div>
               <div className="flex items-center gap-2">
                 <div title="Current ATS score" className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2">
-                  <span className="rounded-md bg-accent px-2 py-1 text-xs font-bold text-[#07183f]">{livePreviewCV.atsScore}%</span>
+                  <span className="qb-primary px-2 py-1 text-xs">{livePreviewCV.atsScore}%</span>
                   <span className="hidden text-[12px] font-medium text-text-secondary sm:inline">Resume score</span>
                 </div>
                 <button type="button" onClick={() => router.push("/cv-builder")} className="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-3 text-[12px] font-semibold text-text-primary transition hover:border-accent hover:bg-background sm:px-4">
@@ -1755,6 +1729,54 @@ useEffect(() => {
 }
   `}</style>
         </aside>
+        {/* A separate grid row keeps all actions in view in both modes. */}
+          <div className="builder-actions z-20 shrink-0 border-t border-border bg-surface px-3 py-3 shadow-[0_-8px_25px_rgba(0,0,0,0.035)] sm:px-5 lg:px-6">
+            <div className="mx-auto flex w-full max-w-[850px] items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={saving || currentStep === 0}
+                onClick={goBack}
+                className="h-12 rounded-lg border border-border-strong bg-surface px-5 text-[13px] font-semibold text-text-primary transition hover:border-accent disabled:opacity-40"
+              >
+                Back
+              </button>
+
+              <div className="ml-auto flex gap-3">
+                <button
+                  type="button"
+                  onClick={clearForm}
+                  disabled={saving}
+                  className="h-12 rounded-lg border border-border-strong bg-surface px-5 text-[13px] font-semibold text-text-secondary transition hover:border-red-300 hover:text-red-500 disabled:opacity-50"
+                >
+                  Clear
+                </button>
+
+                {currentStep < steps.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    disabled={saving}
+                    className="qb-primary transition disabled:opacity-50"
+                  >
+                    <span>Next</span><span className="qb-next-label">: {steps[currentStep + 1].short}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => requireAuth(handleSave)}
+                    disabled={saving}
+                    className="qb-primary transition disabled:opacity-50"
+                  >
+                    {saving
+                      ? "Saving..."
+                      : isEditMode
+                        ? "Update CV"
+                        : "Save & Preview"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
       </section>
 
       {/* Auth-gate popup */}
@@ -1798,8 +1820,21 @@ function PureSummaryStep({ form, updateField }) {
           currentSummary: form.summary,
         }}
       />
-
-
+      <section className="qb-examples">
+        <h3>Suggested summary structures</h3>
+        <p>Choose an example to append it, then personalise the details.</p>
+        <div className="qb-grid">
+          {[
+            "Experienced [role] with [number] years in [industry]. I used [skill] to achieve [result].",
+            "Recent [subject] graduate with hands-on experience in [project]. I am looking for a role in [field].",
+            "I specialise in [area]. My work on [project] helped [team] improve [outcome] by [amount].",
+            "After working in [field], I bring [transferable skill] and [experience] to a new role in [industry]."
+          ].map(text => <button type="button" key={text} onClick={() =>
+            updateField("summary", (form.summary || "") + "<p>" + text + "</p>")}>
+            <span aria-hidden="true">+</span>{text}
+          </button>)}
+        </div>
+      </section>
     </div>
   );
 }
@@ -1816,8 +1851,84 @@ function BasicInfoStep({
   handleRemoveImage,
 }) {
   return (
-    <div className="space-y-6">
-      <div className="grid gap-5 md:grid-cols-2">
+    <div className="qb-stack">
+      {templateSupportsPhoto && (
+        <div>
+          <div className="qb-photo">
+            <div>
+                {form.photo ? (
+                  <img
+                    src={form.photo}
+                    alt="Profile preview"
+                    className="h-full w-full object-cover"
+                    style={{
+                      transform: `scale(${form.photoZoom || 1})`,
+                      objectPosition: `${form.photoPositionX || 50}% ${form.photoPositionY || 50
+                        }%`,
+                    }}
+                  />
+                ) : (
+              <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="12" cy="8" r="6"/><path d="M2 22a10 9 0 0 1 20 0Z"/>
+              </svg>
+            )}
+            </div>
+            <div>
+              <p>Profile photo (optional)</p>
+              <input hidden ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp"
+                disabled={uploadingPhoto} onChange={handlePhotoUpload} />
+              <button type="button" disabled={uploadingPhoto} onClick={() => fileInputRef.current?.click()}>
+                {uploadingPhoto ? "Uploading…" : form.photo ? "Change photo" : "Upload photo"}
+              </button>
+            </div>
+          </div>
+          {form.photo && <details className="qb-more"><summary>Adjust photo</summary>
+                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                  <RangeInput
+                    label="Zoom"
+                    min="1"
+                    max="2"
+                    step="0.05"
+                    value={form.photoZoom || 1}
+                    onChange={(value) =>
+                      updateField("photoZoom", Number(value))
+                    }
+                  />
+
+                  <RangeInput
+                    label="Move X"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={form.photoPositionX || 50}
+                    onChange={(value) =>
+                      updateField("photoPositionX", Number(value))
+                    }
+                  />
+
+                  <RangeInput
+                    label="Move Y"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={form.photoPositionY || 50}
+                    onChange={(value) =>
+                      updateField("photoPositionY", Number(value))
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleRemoveImage}
+                    disabled={uploadingPhoto}
+                    className="text-left text-xs font-black uppercase tracking-[0.16em] text-red-300 transition hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-60 md:col-span-3"
+                  >
+                    Remove Image
+                  </button>
+                </div>
+          </details>}
+        </div>
+      )}
         <Input
           label="Full Name"
           value={form.fullName}
@@ -1826,12 +1937,19 @@ function BasicInfoStep({
         />
 
         <Input
-          label="Job Title"
+          label="Desired job title"
           value={form.jobTitle}
           onChange={(value) => updateField("jobTitle", value)}
           placeholder="e.g. Operations Manager"
         />
-
+      <div className="qb-grid">
+        <Input
+          type="tel"
+          label="Phone Number"
+          value={form.phone}
+          onChange={(value) => updateField("phone", value)}
+          placeholder="+44 7000 000000"
+        />
         <Input
           label="Email Address"
           value={form.email}
@@ -1839,14 +1957,10 @@ function BasicInfoStep({
           placeholder="name@email.com"
           type="email"
         />
-
-        <Input
-          label="Phone Number"
-          value={form.phone}
-          onChange={(value) => updateField("phone", value)}
-          placeholder="+44 7000 000000"
-        />
-
+      </div>
+      <details className="qb-more">
+        <summary>Additional information</summary>
+        <div className="qb-grid">
         <Input
           label="Location"
           value={form.location}
@@ -1907,6 +2021,8 @@ function BasicInfoStep({
           onChange={(value) => updateField("portfolio", value)}
           placeholder="https://portfolio.com"
         />
+        </div>
+      </details>
 
         {Object.keys(importedPersonal).length > 0 && (
           <details className="rounded-2xl border border-border p-4 md:col-span-2">
@@ -1955,120 +2071,9 @@ function BasicInfoStep({
             </div>
           </details>
         )}
-
-        <div className="md:col-span-2">
-          <label className="mb-2 block text-[13px] font-medium text-text-primary">
-            Profile Photo
-          </label>
-
-          <div className="grid gap-5 rounded-3xl border border-border bg-background-soft p-5 md:grid-cols-[160px_1fr]">
-            <div className="flex justify-center">
-              <div className="flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-3xl border border-border bg-background-soft">
-                {form.photo ? (
-                  <img
-                    src={form.photo}
-                    alt="Profile preview"
-                    className="h-full w-full object-cover"
-                    style={{
-                      transform: `scale(${form.photoZoom || 1})`,
-                      objectPosition: `${form.photoPositionX || 50}% ${form.photoPositionY || 50
-                        }%`,
-                    }}
-                  />
-                ) : (
-                  <span className="text-xs font-black uppercase tracking-[0.16em] text-text-muted">
-                    Photo
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={uploadingPhoto || !templateSupportsPhoto}
-                onChange={handlePhotoUpload}
-                className="w-full rounded-2xl border border-border bg-background-soft px-4 py-4 text-sm text-text-primary file:mr-4 file:rounded-full file:border-0 file:bg-accent file:px-5 file:py-2 file:text-xs file:font-black file:uppercase file:tracking-[0.12em] file:text-[#07183f] hover:file:bg-white disabled:cursor-not-allowed disabled:opacity-40"
-              />
-
-              {templateSupportsPhoto ? (
-                <p className="mt-3 text-xs leading-6 text-text-secondary">
-                  Upload JPG, PNG or WEBP. Use zoom and position controls to fit
-                  the image properly.
-                </p>
-              ) : (
-                <p className="mt-3 rounded-2xl border border-yellow-400/20 bg-yellow-400/10 px-4 py-3 text-xs font-bold leading-6 text-yellow-100">
-                  This selected template does not support profile image.
-                </p>
-              )}
-
-              {form.photo ? (
-                <div className="mt-4 grid gap-4 md:grid-cols-3">
-                  <RangeInput
-                    label="Zoom"
-                    min="1"
-                    max="2"
-                    step="0.05"
-                    value={form.photoZoom || 1}
-                    onChange={(value) =>
-                      updateField("photoZoom", Number(value))
-                    }
-                  />
-
-                  <RangeInput
-                    label="Move X"
-                    min="0"
-                    max="100"
-                    step="1"
-                    value={form.photoPositionX || 50}
-                    onChange={(value) =>
-                      updateField("photoPositionX", Number(value))
-                    }
-                  />
-
-                  <RangeInput
-                    label="Move Y"
-                    min="0"
-                    max="100"
-                    step="1"
-                    value={form.photoPositionY || 50}
-                    onChange={(value) =>
-                      updateField("photoPositionY", Number(value))
-                    }
-                  />
-
-                  <button
-                    type="button"
-                    onClick={handleRemoveImage}
-                    disabled={uploadingPhoto}
-                    className="text-left text-xs font-black uppercase tracking-[0.16em] text-red-300 transition hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-60 md:col-span-3"
-                  >
-                    Remove Image
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function ExperienceStep({
   form,
@@ -2094,7 +2099,7 @@ function ExperienceStep({
       ))}
 
       <AddButton
-        text="Add Another Experience"
+        text="Add work experience"
         onClick={() => addArrayItem("experiences", emptyExperience)}
       />
     </div>
@@ -2117,7 +2122,7 @@ function EducationStep({ form, updateArrayItem, addArrayItem, removeArrayItem })
       ))}
 
       <AddButton
-        text="Add Another Education"
+        text="Add education"
         onClick={() => addArrayItem("educations", emptyEducation)}
       />
     </div>
@@ -2141,16 +2146,31 @@ function SkillsStep({
   removeLanguage,
   updateLanguageLevel,
 }) {
+  const [levels, setLevels] = useState(() => Boolean(form.skillLevels?.some(Boolean)));
   return (
-    <div className="grid gap-5">
-      <div className="rounded-3xl">
-        <label className="mb-2 block text-[13px] font-medium text-text-primary">
-          Skills & Levels
-        </label>
-
+    <div className="qb-stack">
+      <div className="qb-stack">
+        <label className="qb-switch"><input type="checkbox" role="switch" checked={levels}
+          onChange={e => setLevels(e.target.checked)} />Show experience level</label>
+        <section className="qb-chips"><h3>Suggested skills</h3>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {skillSuggestions.map((skill) => (
+            <button
+              key={skill}
+              type="button"
+              onClick={() => addSkill(skill)}
+              className="rounded-full border border-border bg-background-muted px-3 py-2 text-xs font-bold text-text-secondary hover:border-accent hover:text-accent"
+            >
+              + {skill}
+            </button>
+          ))}
+        </div>
+        </section>
+        <div><label htmlFor="qb-skill">Skill</label>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <input
+          <input id="qb-skill"
             value={skillInput}
+
             onChange={(e) => setSkillInput(e.target.value)}
             placeholder="e.g. Microsoft Excel"
             onKeyDown={(e) => {
@@ -2170,18 +2190,6 @@ function SkillsStep({
             Add Skill
           </button>
         </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {skillSuggestions.map((skill) => (
-            <button
-              key={skill}
-              type="button"
-              onClick={() => addSkill(skill)}
-              className="rounded-full border border-border bg-background-muted px-3 py-2 text-xs font-bold text-text-secondary hover:border-accent hover:text-accent"
-            >
-              + {skill}
-            </button>
-          ))}
         </div>
 
         {form.skills?.length ? (
@@ -2189,11 +2197,11 @@ function SkillsStep({
             {form.skills.map((item, index) => (
               <div
                 key={`${item}-${index}`}
-                className="grid gap-3 rounded-2xl border border-border bg-white/[0.04] p-3 sm:grid-cols-[1fr_160px_auto]"
+                className={levels ? "qb-level" : "qb-level qb-no-level"}
               >
                 <p className="text-sm font-bold text-text-primary/80">{item}</p>
 
-                <select
+                <select aria-label={"Level for " + item} hidden={!levels}
                   value={form.skillLevels?.[index] || ""}
                   onChange={(e) => updateSkillLevel(index, e.target.value)}
                   className="h-10 rounded-xl border border-border bg-background-soft px-3 text-xs font-bold text-text-primary outline-none focus:border-accent"
@@ -2220,10 +2228,7 @@ function SkillsStep({
         ) : null}
       </div>
 
-      <div className="rounded-3xl ">
-        <label className="mb-2 block text-[13px] font-medium text-text-primary">
-          Languages & Proficiency
-        </label>
+      <Group title="Languages & proficiency" icon="globe">
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <input
@@ -2295,8 +2300,8 @@ function SkillsStep({
             ))}
           </div>
         ) : null}
-      </div>
-
+      </Group>
+      <Group title="Key strengths" icon="star">
       <DynamicListInput
         label="Key Strengths"
         value={strengthInput}
@@ -2309,6 +2314,7 @@ function SkillsStep({
         placeholder="e.g. Leadership, Problem Solving, Communication"
         buttonText="Add Strength"
       />
+      </Group>
     </div>
   );
 }
@@ -2371,6 +2377,7 @@ function CertificationsExtraStep({
 }) {
   return (
     <div className="space-y-5">
+      <Group title="Certifications and licenses" icon="award">
       {form.certificationsList.map((item, index) => (
         <CertificationCard
           key={index}
@@ -2387,7 +2394,8 @@ function CertificationsExtraStep({
         text="Add Certification"
         onClick={() => addArrayItem("certificationsList", emptyCertification)}
       />
-
+      </Group>
+      <Group title="Hobbies and interests" icon="star">
       <DynamicListInput
         label="Hobbies / Interests"
         value={hobbyInput}
@@ -2398,22 +2406,15 @@ function CertificationsExtraStep({
         placeholder="e.g. Reading, volunteering, travelling"
         buttonText="Add Hobby"
       />
-
-      <div className="rounded-3xl">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-lg font-black">Additional Sections</p>
+      </Group>
+      <Group title="Awards and custom sections" icon="plus">
             <p className="mt-1 text-xs text-text-secondary">
               Add awards, publications, volunteering, memberships or any custom CV section.
             </p>
-          </div>
-
           <AddButton
             text="Add Section"
             onClick={() => addArrayItem("additionalSections", emptyAdditionalSection)}
           />
-        </div>
-
         <div className="mt-5 space-y-4">
           {form.additionalSections.map((item, index) => (
             <AdditionalSectionCard
@@ -2427,8 +2428,8 @@ function CertificationsExtraStep({
             />
           ))}
         </div>
-      </div>
-
+      </Group>
+      <Group title="References" icon="person">
       <Textarea
         label="References"
         value={form.references}
@@ -2436,14 +2437,14 @@ function CertificationsExtraStep({
         placeholder="Available upon request, or add referee details..."
         rows={4}
       />
+      </Group>
     </div>
   );
 }
 
 function AdditionalSectionCard({ index, item, onChange, onRemove }) {
   return (
-    <div className="rounded-2xl border border-border bg-background-soft p-4">
-      <CardTop title={`Additional Section ${index + 1}`} onRemove={onRemove} />
+    <Entry list="additionalSections" title={item.title || "Additional section"} onRemove={onRemove}>
 
       <div className="mt-4 grid gap-4">
         <Input
@@ -2463,7 +2464,7 @@ function AdditionalSectionCard({ index, item, onChange, onRemove }) {
           rows={4}
         />
       </div>
-    </div>
+    </Entry>
   );
 }
 
@@ -2475,14 +2476,8 @@ function ExperienceCard({
   onRemove,
 }) {
   return (
-    <div className="min-w-0 rounded-3xl">
-      <CardTop
-        title={`Experience ${index + 1}`}
-        onRemove={onRemove}
-      />
-
-      <div className="mt-5 min-w-0 space-y-4 sm:space-y-5">
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+    <Entry list="experiences" title={[item.jobTitle,item.company].filter(Boolean).join(", ") || "Work experience"} onRemove={onRemove}>
+      <div className="qb-grid">
           <Input
             label="Job Title"
             value={item.jobTitle}
@@ -2491,61 +2486,17 @@ function ExperienceCard({
           />
 
           <Input
-            label="Company"
+            label="Employer"
             value={item.company}
             onChange={(value) => onChange("company", value)}
             placeholder="e.g. Brightline Services"
           />
-        </div>
-
-        <Input
-          label="Location"
-          value={item.location}
-          onChange={(value) => onChange("location", value)}
-          placeholder="e.g. London, UK"
-        />
-
-        <div className="grid min-w-0 grid-cols-1 gap-4 min-[390px]:grid-cols-2 sm:gap-5">
-          <Input
-            label="Start Date"
-            value={item.startDate}
-            onChange={(value) => onChange("startDate", value)}
-            placeholder="e.g. Jan 2021"
-          />
-
-          <Input
-            label="End Date"
-            value={item.endDate}
-            onChange={(value) => onChange("endDate", value)}
-            placeholder={item.current ? "Present" : "e.g. Dec 2024"}
-            disabled={item.current}
-          />
-        </div>
-
-        <label className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border border-border bg-background-soft px-4 py-3 transition hover:border-accent/40">
-          <input
-            type="checkbox"
-            checked={Boolean(item.current)}
-            onChange={(e) => {
-              const checked = e.target.checked;
-
-              onChange("current", checked);
-
-              if (checked) {
-                onChange("endDate", "");
-              }
-            }}
-            className="h-5 w-5 shrink-0 accent-[#C8A24A]"
-          />
-
-          <span className="min-w-0 text-sm font-bold leading-5 text-text-secondary">
-            I currently work here
-          </span>
-        </label>
-
+      </div>
+      <Input label="Location" value={item.location} onChange={v => onChange("location", v)} placeholder="City, country" />
+      <Dates item={item} onChange={onChange} />
         <div className="min-w-0  overflow-hidden">
           <RichTextEditor
-            label="Achievements / Responsibilities"
+            label="Description"
             value={item.description}
             onChange={(value) => onChange("description", value)}
             placeholder={`Example:
@@ -2566,7 +2517,7 @@ function ExperienceCard({
             }}
           />
         </div>
-
+      <details className="qb-more"><summary>Suggested descriptions</summary>
         <SuggestionPanel title="Suggested Descriptions">
           {experienceSuggestions.map((suggestion) => (
             <SuggestionButton
@@ -2582,26 +2533,17 @@ function ExperienceCard({
             />
           ))}
         </SuggestionPanel>
-      </div>
-    </div>
+      </details>
+    </Entry>
   );
 }
 
 function EducationCard({ index, item, onChange, onRemove }) {
   return (
-    <div className="rounded-3xl ">
-      <CardTop title={`Education ${index + 1}`} onRemove={onRemove} />
-
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
+    <Entry list="educations" title={[item.institution, item.degree].filter(Boolean).join(", ") || "Education"} onRemove={onRemove}>
+      <div className="qb-grid">
         <Input
-          label="Degree / Qualification"
-          value={item.degree}
-          onChange={(value) => onChange("degree", value)}
-          placeholder="e.g. BA Business Management"
-        />
-
-        <Input
-          label="Institution"
+          label="School name"
           value={item.institution}
           onChange={(value) => onChange("institution", value)}
           placeholder="e.g. University of Manchester"
@@ -2613,39 +2555,23 @@ function EducationCard({ index, item, onChange, onRemove }) {
           onChange={(value) => onChange("location", value)}
           placeholder="e.g. Manchester, UK"
         />
-
-        <Input
-          label="Start Date"
-          value={item.startDate}
-          onChange={(value) => onChange("startDate", value)}
-          placeholder="e.g. 2018"
-        />
-
-        <Input
-          label="End Date"
-          value={item.endDate}
-          onChange={(value) => onChange("endDate", value)}
-          placeholder="e.g. 2021"
-        />
-
-        <div className="md:col-span-2">
-          <Textarea
-            label="Additional Details"
-            value={item.description}
-            onChange={(value) => onChange("description", value)}
-            placeholder="Optional: modules, final project, grade, honours or achievements..."
-            rows={4}
-          />
-        </div>
       </div>
-    </div>
+        <Input
+          label="Degree / Qualification"
+          value={item.degree}
+          onChange={(value) => onChange("degree", value)}
+          placeholder="e.g. BA Business Management"
+        />
+      <Dates item={item} onChange={onChange} education />
+      <Textarea label="Description" value={item.description} onChange={v => onChange("description",v)}
+        placeholder="Add relevant modules, honours or a final project…" rows={5} />
+    </Entry>
   );
 }
 
 function ProjectCard({ index, item, onChange, onRemove }) {
   return (
-    <div className="rounded-3xl">
-      <CardTop title={`Project ${index + 1}`} onRemove={onRemove} />
+    <Entry list="projectsList" title={item.title || "Project"} onRemove={onRemove}>
 
       <div className="mt-5 grid gap-5 md:grid-cols-2">
         <Input
@@ -2686,14 +2612,13 @@ function ProjectCard({ index, item, onChange, onRemove }) {
           />
         </div>
       </div>
-    </div>
+    </Entry>
   );
 }
 
 function CertificationCard({ index, item, onChange, onRemove }) {
   return (
-    <div className="rounded-3xl ">
-      <CardTop title={`Certification ${index + 1}`} onRemove={onRemove} />
+    <Entry list="certificationsList" title={item.name || "Certification"} onRemove={onRemove}>
 
       <div className="mt-5 grid gap-5 md:grid-cols-3">
         <Input
@@ -2717,27 +2642,83 @@ function CertificationCard({ index, item, onChange, onRemove }) {
           placeholder="e.g. 2025"
         />
       </div>
-    </div>
+    </Entry>
   );
 }
 
-function CardTop({ title, onRemove }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-      <h4 className="min-w-0 flex-1 break-words text-xs font-black uppercase tracking-[0.14em] text-text-primary sm:text-sm sm:tracking-[0.18em]">
-        {title}
-      </h4>
-
-      <button
-        type="button"
-        onClick={onRemove}
-        className="shrink-0 rounded-full border border-red-300/20 px-3 py-2 text-[9px] font-black uppercase tracking-[0.12em] text-red-200 transition hover:bg-red-300 hover:text-[#07183f] sm:px-4 sm:text-[10px] sm:tracking-[0.14em]"
-      >
-        Remove
-      </button>
-    </div>
-  );
+function Group({title, icon, children}) {
+  const paths = {
+    globe: "M2 12h20M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 2c-6 4-6 16 0 20 6-4 6-16 0-20",
+    star: "m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z",
+    award: "M12 2a7 7 0 1 0 0 14 7 7 0 1 0 0-14M8 15l-1 7 5-3 5 3-1-7",
+    person: "M12 2a5 5 0 1 0 0 10 5 5 0 1 0 0-10M3 22a9 8 0 0 1 18 0",
+    plus: "M3 12h18M12 3v18"
+  };
+  return <details className="qb-group">
+    <summary><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d={paths[icon]}/></svg>{title}</summary>
+    <div className="qb-stack">{children}</div>
+  </details>;
 }
+
+function Entry({title, list, onRemove, children}) {
+  return <div className="qb-entry">
+    <details data-list={list} open>
+      <summary>{title}</summary>
+      <div className="qb-stack">{children}</div>
+    </details>
+    <button type="button" className="qb-remove" aria-label={"Remove " + title} onClick={onRemove}>
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+        <path d="M3 6h18M9 3h6M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+      </svg>
+    </button>
+  </div>;
+}
+
+const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+function DatePair({ label, value, onChange, disabled }) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(?:([a-z]+)\s+)?(\d{4})$/i);
+  const month = months.find(m => m.toLowerCase() === (match?.[1] || raw).slice(0,3).toLowerCase());
+  const year = match?.[2] || "";
+  const [manual, setManual] = useState(false);
+  const custom = raw && !year && !months.includes(raw);
+  const lastYear = new Date().getFullYear() + 12;
+  const years = Array.from({length: 113}, (_,i) => String(lastYear-i));
+  if(year && !years.includes(year)) years.unshift(year);
+  return <fieldset disabled={disabled}>
+    <legend>{label}</legend>
+    {disabled ? <input aria-label={label} value="Present" readOnly /> : manual || custom || (match?.[1] && !month) ?
+      <div className="qb-custom"><input aria-label={label} value={value || ""} onFocus={() => setManual(true)} onChange={e => onChange(e.target.value)} />
+        <button type="button" onClick={() => {setManual(false); onChange("");}}>Reset</button></div> :
+      <div className="qb-pair">
+        <select aria-label={label + " month"} value={month || ""} onChange={e => onChange([e.target.value,year].filter(Boolean).join(" "))}>
+          <option value="">Month</option>{months.map(m => <option key={m}>{m}</option>)}
+        </select>
+        <select aria-label={label + " year"} value={year} onChange={e => onChange([month,e.target.value].filter(Boolean).join(" "))}>
+          <option value="">Year</option>{years.map(y => <option key={y}>{y}</option>)}
+        </select>
+      </div>}
+  </fieldset>;
+}
+
+function Dates({ item, onChange, education = false }) {
+  const current = education ? item.endDate === "Present" : Boolean(item.current);
+  return <div className="qb-grid qb-dates">
+    <DatePair label="Start date" value={item.startDate} onChange={v => onChange("startDate",v)} />
+    <div>
+      <DatePair label="End date" value={item.endDate} disabled={current} onChange={v => onChange("endDate",v)} />
+      <label><input type="checkbox" checked={current} onChange={e => {
+        const checked = e.target.checked;
+        if (education) onChange("endDate", checked ? "Present" : "");
+        else {
+          onChange("current",checked);
+          if (checked) onChange("endDate","");
+        }
+      }}/>{education ? "I’m still enrolled" : "Currently work here"}</label>
+    </div>
+  </div>;
+}
+
 function Input({
   label,
   value,
@@ -2748,20 +2729,17 @@ function Input({
   disabled = false,
 }) {
   return (
-    <div>
-      <label className="mb-2 block text-[13px] font-medium text-text-primary">
-        {label}
-      </label>
-
-      <input
-        type={type}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="builder-input h-12 w-full rounded-lg border border-border-strong bg-background px-4 text-[14px] font-medium text-text-primary outline-none transition placeholder:font-normal placeholder:text-text-muted focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60"
-      />
-    </div>
+    <label className="qb-field">
+      {label}
+      <span>
+        <input type={type} value={value ?? ""} disabled={disabled} onChange={e => onChange(e.target.value)}
+          placeholder={placeholder || " "} data-filled={Boolean(String(value ?? "").trim())} />
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18">
+          <circle cx="9" cy="9" r="9" fill="#20b968"/>
+          <path d="m5 9 2.6 2.6L13 6" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round"/>
+        </svg>
+      </span>
+    </label>
   );
 }
 
@@ -2807,7 +2785,9 @@ function ToolbarButton({
       type="button"
       title={title}
       aria-label={title}
+      aria-pressed={Boolean(active)} onClick={e => {if (e.detail === 0) onClick?.();}}
       onMouseDown={(e) => {
+
         e.preventDefault();
         onClick?.();
       }}
@@ -2831,32 +2811,6 @@ function AIStars() {
   );
 }
 
-function CVScoreCard({ pageScores, totalCvScore, currentPageScore, currentStep, setCurrentStep }) {
-  return (
-    <section aria-label="CV completion progress" className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-[12px] font-semibold text-text-primary">CV completion</span>
-        <div className="h-1.5 min-w-[70px] flex-1 overflow-hidden rounded-full bg-background-muted">
-          <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${totalCvScore}%` }} />
-        </div>
-        <span className="text-[12px] font-bold text-text-primary">{totalCvScore}%</span>
-      </div>
-      <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label="Section completion scores">
-        {pageScores.map((value, index) => (
-          <button
-            key={`score-step-${index}`}
-            type="button"
-            onClick={() => setCurrentStep(index)}
-            className={`h-1.5 rounded-full transition-all duration-200 ${currentStep === index ? "bg-accent" : value >= 80 ? "bg-accent/60" : value > 0 ? "bg-accent/30" : "bg-background-muted"}`}
-            aria-label={`Go to step ${index + 1}, ${value}% complete`}
-            aria-current={currentStep === index ? "step" : undefined}
-            title={`Page ${index + 1}: ${value}% | Current page: ${currentPageScore}%`}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
 
 function RichTextEditor({
   label,
@@ -3013,7 +2967,7 @@ function RichTextEditor({
   };
 
   return (
-    <div>
+    <div className="qb-rich">
       <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="block text-xs font-black uppercase tracking-[0.16em] text-text-secondary">
           {label}
@@ -3027,7 +2981,7 @@ function RichTextEditor({
             className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[11px] font-black uppercase tracking-[0.14em] text-[#07183f] shadow-sm transition hover:bg-background-soft disabled:cursor-not-allowed disabled:opacity-60"
           >
             <AIStars />
-            {aiLoading ? "Writing..." : "Generate AI"}
+            {aiLoading ? "Writing..." : "Generate with AI"}
           </button>
         ) : null}
       </div>
@@ -3285,7 +3239,7 @@ function RichTextEditor({
 
         <div
           ref={editorRef}
-          contentEditable
+          contentEditable role="textbox" aria-multiline="true" aria-label={label}
           suppressContentEditableWarning
           onInput={updateValue}
           onBlur={() => {
@@ -3452,7 +3406,7 @@ function AddButton({ text, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="w-full rounded-3xl border border-dashed border-accent/40 bg-accent/10 px-5 py-4 text-xs font-black uppercase tracking-[0.16em] text-accent transition hover:bg-accent hover:text-[#07183f]"
+      className="qb-add"
     >
       + {text}
     </button>

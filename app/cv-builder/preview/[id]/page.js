@@ -160,6 +160,7 @@ function ResponsiveCVFrame({ cv, config }) {
       >
         <div
           ref={documentRef}
+          id="cv-template-preview"
           className="absolute left-0 top-0 origin-top-left bg-white shadow-[0_12px_35px_rgba(15,23,42,0.09)] print:!static print:!transform-none print:!shadow-none"
           style={{ width: 794, transform: `scale(${dimensions.scale})` }}
         >
@@ -528,7 +529,7 @@ export default function CVPreviewPage() {
           >
             <ArrowLeft size={19} aria-hidden="true" /><span>Back</span>
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-center text-[14px] font-semibold text-text-primary md:text-left md:text-[16px]">
+          <h1 id="cv-preview-title" className="min-w-0 flex-1 truncate text-center text-[14px] font-semibold text-text-primary md:text-left md:text-[16px]">
             {loading || errorState ? "CV Preview" : config.name}
           </h1>
           {!loading && !errorState && (
@@ -568,7 +569,7 @@ export default function CVPreviewPage() {
             <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
               <WifiOff size={27} strokeWidth={1.8} aria-hidden="true" />
             </span>
-            <h2 className="text-center text-base font-semibold text-text-primary">
+            <h2 id="cv-preview-error-title" className="text-center text-base font-semibold text-text-primary">
               {isOffline ? "No internet connection" : networkError ? "Connection interrupted" : "Unable to load your CV"}
             </h2>
             <p className="mt-2 max-w-sm text-center text-[13px] leading-relaxed text-text-secondary">
@@ -628,6 +629,38 @@ export default function CVPreviewPage() {
       )}
 
       <style jsx global>{`
+        #cv-preview-title, #cv-preview-error-title {
+          margin: 0 !important;
+          font-weight: 600 !important;
+          line-height: 1.3 !important;
+          letter-spacing: -0.015em !important;
+        }
+        #cv-preview-title { font-size: 14px !important; }
+        #cv-preview-error-title { font-size: 18px !important; }
+        @media (min-width: 768px) {
+          #cv-preview-title { font-size: 16px !important; }
+          #cv-preview-error-title { font-size: 20px !important; }
+        }
+        #cv-template-preview h1 {
+          font-size: 34px !important;
+          line-height: 1.12 !important;
+          overflow-wrap: anywhere;
+        }
+        #cv-template-preview h1.text-3xl { font-size: 28px !important; }
+        #cv-template-preview h1.text-4xl { font-size: 32px !important; }
+        #cv-template-preview h1.text-6xl { font-size: 38px !important; }
+        #cv-template-preview h1 + p.text-lg,
+        #cv-template-preview h1 + p.text-xl { font-size: 16px !important; }
+        #cv-template-preview h2 {
+          font-size: 14px !important;
+          line-height: 1.35 !important;
+          letter-spacing: 0.1em !important;
+        }
+        #cv-template-preview :is(h3, h4) {
+          font-size: 13px !important;
+          line-height: 1.35 !important;
+        }
+        #cv-template-preview h3[class~="text-[12px]"] { font-size: 12px !important; }
         @keyframes qorliq-preview-notice-in {
           from { opacity: 0; transform: translateY(24px) scale(0.98); }
           to { opacity: 1; transform: translateY(0) scale(1); }

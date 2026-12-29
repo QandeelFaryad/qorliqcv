@@ -51,6 +51,16 @@ const CANCEL_API =
 const EASE = [0.22, 1, 0.36, 1];
 
 // ============================================
+// HEADING SIZES (same as other dashboard pages)
+// ============================================
+
+const headingSize = {
+  hero: { fontSize: "clamp(2.0625rem, 1.6rem + 2vw, 2.875rem)", lineHeight: 1.2 },
+  section: { fontSize: "clamp(1.3125rem, 1.15rem + 0.7vw, 1.625rem)", lineHeight: 1.3 },
+  panel: { fontSize: "clamp(1.1875rem, 1.1rem + 0.3vw, 1.3125rem)", lineHeight: 1.35 },
+};
+
+// ============================================
 // SHARED DESIGN CLASSES
 // ============================================
 
@@ -487,192 +497,6 @@ async function readResponse(
   }
 
   return data;
-}
-
-// ============================================
-// INVOICE DOWNLOAD
-// ============================================
-
-function createInvoicePDF(
-  invoice,
-  details
-) {
-  const clean = (value) =>
-    String(value ?? "")
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^\x20-\x7E]/g, "?")
-      .slice(0, 105);
-
-  const escapeText = (value) =>
-    clean(value)
-      .replace(/\\/g, "\\\\")
-      .replace(/\(/g, "\\(")
-      .replace(/\)/g, "\\)");
-
-  const lines = [
-    "QORLIQ CV - Invoice information",
-    "",
-    `Invoice: ${display(
-      invoice.number ||
-      invoice.invoiceNumber ||
-      invoice.id
-    )}`,
-    `Date: ${formatDate(
-      invoice.date ||
-      invoice.createdAt
-    )}`,
-    `Description: ${display(
-      invoice.description ||
-      invoice.planName
-    )}`,
-    `Status: ${formatStatus(
-      invoice.status
-    )}`,
-    "",
-    "Billing details",
-    `Name: ${display(details.name)}`,
-    `Email: ${display(details.email)}`,
-    `Phone: ${display(details.phone)}`,
-    `Address: ${
-      [
-        details.line1,
-        details.line2,
-        details.city,
-        details.postalCode,
-        details.countryName ||
-          details.country,
-      ]
-        .filter(Boolean)
-        .join(", ") ||
-      "Not provided"
-    }`,
-    "",
-    "Generated from account information.",
-  ];
-
-  let stream =
-    "BT\n/F1 12 Tf\n50 780 Td\n16 TL\n";
-
-  lines.forEach((line) => {
-    stream += `(${escapeText(line)}) Tj\nT*\n`;
-  });
-
-  stream += "ET";
-
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-  ];
-
-  let pdf = "%PDF-1.4\n";
-
-  const offsets = [0];
-
-  objects.forEach((object, index) => {
-    offsets.push(pdf.length);
-
-    pdf += `${
-      index + 1
-    } 0 obj\n${object}\nendobj\n`;
-  });
-
-  const xref = pdf.length;
-
-  pdf += `xref\n0 ${
-    objects.length + 1
-  }\n0000000000 65535 f \n`;
-
-  offsets.slice(1).forEach((offset) => {
-    pdf += `${String(offset).padStart(
-      10,
-      "0"
-    )} 00000 n \n`;
-  });
-
-  pdf += `trailer\n<< /Size ${
-    objects.length + 1
-  } /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-
-  return new Blob([pdf], {
-    type: "application/pdf",
-  });
-}
-
-function downloadInvoice(
-  invoice,
-  billing
-) {
-  const hosted =
-    invoice.invoicePdf ||
-    invoice.invoice_pdf ||
-    invoice.pdfUrl ||
-    invoice.pdf_url ||
-    invoice.downloadUrl;
-
-  const fileName = `QORLIQ-invoice-${String(
-    invoice.number ||
-    invoice.id ||
-    "record"
-  ).replace(
-    /[^a-zA-Z0-9_-]/g,
-    "-"
-  )}.pdf`;
-
-  if (hosted) {
-    const url = new URL(
-      hosted,
-      window.location.origin
-    );
-
-    if (
-      !["http:", "https:"].includes(
-        url.protocol
-      )
-    ) {
-      throw new Error(
-        "Invalid invoice URL."
-      );
-    }
-
-    const link =
-      document.createElement("a");
-
-    link.href = url.href;
-    link.download = fileName;
-    link.rel = "noopener noreferrer";
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    return;
-  }
-
-  const blob = createInvoicePDF(
-    invoice,
-    billing.details
-  );
-
-  const url =
-    URL.createObjectURL(blob);
-
-  const link =
-    document.createElement("a");
-
-  link.href = url;
-  link.download = fileName;
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 5000);
 }
 
 // ============================================
@@ -1289,14 +1113,14 @@ function InvoiceHistory() {
         "
       >
         <div>
-          <h2 className="text-base font-semibold">
+          <h2 style={headingSize.panel} className="font-semibold">
             Invoice history
           </h2>
 
           <p
             className="
               mt-1
-              text-xs
+              text-sm
               text-[var(--qd-text-secondary)]
             "
           >
@@ -1337,7 +1161,7 @@ function InvoiceHistory() {
             border border-red-500/20
             bg-red-500/10
             p-4
-            text-sm text-red-500
+            text-base text-red-500
           "
         >
           <AlertCircle
@@ -1371,7 +1195,7 @@ function InvoiceHistory() {
 
           <p
             className="
-              text-sm
+              text-base
               text-[var(--qd-text-secondary)]
             "
           >
@@ -1411,7 +1235,7 @@ function InvoiceHistory() {
               />
             </div>
 
-            <h3 className="text-sm font-semibold">
+            <h3 className="text-base font-semibold">
               {next
                 ? "Check earlier payments"
                 : "No invoices yet"}
@@ -1421,7 +1245,7 @@ function InvoiceHistory() {
               className="
                 mt-2
                 max-w-[320px]
-                text-xs
+                text-sm
                 leading-6
                 text-[var(--qd-text-secondary)]
               "
@@ -1485,7 +1309,7 @@ function InvoiceHistory() {
                 <p
                   className="
                     break-words
-                    text-sm
+                    text-base
                     font-semibold
                     text-[var(--qd-text-primary)]
                   "
@@ -1500,7 +1324,7 @@ function InvoiceHistory() {
                     mt-1.5
                     flex items-center
                     gap-1.5
-                    text-xs
+                    text-sm
                     text-[var(--qd-text-muted)]
                   "
                 >
@@ -1517,7 +1341,7 @@ function InvoiceHistory() {
                   className="
                     mt-1.5
                     break-all
-                    text-[11px]
+                    text-[13px]
                     text-[var(--qd-text-muted)]
                   "
                 >
@@ -1587,7 +1411,7 @@ function InvoiceHistory() {
               ) : (
                 <span
                   className="
-                    text-xs
+                    text-sm
                     text-[var(--qd-text-muted)]
                   "
                 >
@@ -2080,24 +1904,6 @@ export default function BillingPage() {
   }
 
   // ==========================================
-  // INVOICE
-  // ==========================================
-
-function handleInvoice(invoice) {
-  try {
-    downloadInvoice(
-      invoice,
-      billing
-    );
-  } catch (error) {
-    showError(
-      error.message ||
-        "Unable to download invoice."
-    );
-  }
-}
-
-  // ==========================================
   // BILLING INFORMATION ROWS
   // ==========================================
 
@@ -2201,7 +2007,7 @@ function handleInvoice(invoice) {
                   inline-flex
                   items-center
                   gap-2
-                  text-[11px]
+                  text-[13px]
                   font-semibold
                   uppercase
                   tracking-[.12em]
@@ -2217,14 +2023,8 @@ function handleInvoice(invoice) {
               </p>
 
               <h1
-                className="
-                  mt-5
-                  max-w-[650px]
-                  text-[clamp(28px,3vw,42px)]
-                  font-semibold
-                  leading-[1.16]
-                  tracking-[-.055em]
-                "
+                style={headingSize.hero}
+                className="mt-5 max-w-[650px] font-semibold tracking-[-0.035em]"
               >
                 Your plan,{" "}
                 <span className="text-[var(--qd-accent)]">
@@ -2236,7 +2036,7 @@ function handleInvoice(invoice) {
                 className="
                   mt-4
                   max-w-[500px]
-                  text-[13px]
+                  text-[14px]
                   leading-[1.85]
                   text-[var(--qd-text-secondary)]
                 "
@@ -2369,11 +2169,11 @@ function handleInvoice(invoice) {
           "
         >
           <div>
-            <h2 className="text-lg font-semibold">
+            <h2 style={headingSize.section} className="font-semibold">
               Your billing workspace
             </h2>
 
-            <p className="mt-1 text-xs text-[var(--qd-text-secondary)]">
+            <p className="mt-1 text-sm text-[var(--qd-text-secondary)]">
               Subscription information,
               payment records and invoices.
             </p>
@@ -2402,7 +2202,7 @@ function handleInvoice(invoice) {
               border-amber-500/20
               bg-amber-500/10
               p-4
-              text-xs
+              text-sm
               text-amber-600
             "
           >
@@ -2428,7 +2228,7 @@ function handleInvoice(invoice) {
           </div>
         ) : !billing ? (
           <section className={`${panel} p-6`}>
-            <p className="text-sm text-[var(--qd-text-secondary)]">
+            <p className="text-base text-[var(--qd-text-secondary)]">
               Billing information could not
               be loaded. Please refresh.
             </p>
@@ -2442,7 +2242,7 @@ function handleInvoice(invoice) {
             >
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-[var(--qd-text-muted)]">
+                  <p className="text-[13px] font-semibold uppercase tracking-[.14em] text-[var(--qd-text-muted)]">
                     Current plan
                   </p>
 
@@ -2462,7 +2262,7 @@ function handleInvoice(invoice) {
                           bg-amber-500/10
                           px-2.5
                           py-1
-                          text-[11px]
+                          text-[13px]
                           font-medium
                           text-amber-600
                         "
@@ -2476,7 +2276,7 @@ function handleInvoice(invoice) {
                     {billing.cycle}
                   </p>
 
-                  <p className="mt-3 text-xs text-[var(--qd-text-muted)]">
+                  <p className="mt-3 text-sm text-[var(--qd-text-muted)]">
                     {billing.cancelAtPeriodEnd
                       ? `Cancellation scheduled for ${formatDate(
                           billing.cancellationDate ||
@@ -2533,7 +2333,7 @@ function handleInvoice(invoice) {
                     className="p-5"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs text-[var(--qd-text-secondary)]">
+                      <p className="text-sm text-[var(--qd-text-secondary)]">
                         {item.label}
                       </p>
 
@@ -2556,11 +2356,11 @@ function handleInvoice(invoice) {
             <section className={panel}>
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--qd-border)] p-5 sm:p-6">
                 <div>
-                  <h2 className="text-base font-semibold">
+                  <h2 style={headingSize.panel} className="font-semibold">
                     Billing details
                   </h2>
 
-                  <p className="mt-1 text-xs text-[var(--qd-text-secondary)]">
+                  <p className="mt-1 text-sm text-[var(--qd-text-secondary)]">
                     Your billing contact and
                     address information.
                   </p>
@@ -2582,11 +2382,11 @@ function handleInvoice(invoice) {
                 {billingRows.map(
                   ([label, value]) => (
                     <div key={label}>
-                      <dt className="text-xs text-[var(--qd-text-muted)]">
+                      <dt className="text-sm text-[var(--qd-text-muted)]">
                         {label}
                       </dt>
 
-                      <dd className="mt-2 break-words text-sm font-medium">
+                      <dd className="mt-2 break-words text-base font-medium">
                         {display(value)}
                       </dd>
                     </div>
@@ -2599,99 +2399,17 @@ function handleInvoice(invoice) {
 
 <InvoiceHistory />
 
-            <section className={panel}>
-              <div className="border-b border-[var(--qd-border)] p-5 sm:p-6">
-                <h2 className="text-base font-semibold">
-                  Invoice history
-                </h2>
-
-                <p className="mt-1 text-xs text-[var(--qd-text-secondary)]">
-                  Download available invoices
-                  from your account.
-                </p>
-              </div>
-
-              {billing.history.length ? (
-                <div className="divide-y divide-[var(--qd-border)]">
-                  {billing.history.map(
-                    (invoice, index) => (
-                      <div
-                        key={
-                          invoice.id ||
-                          invoice._id ||
-                          index
-                        }
-                        className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="flex min-w-0 items-start gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--qd-background-soft)]">
-                            <ReceiptText
-                              size={20}
-                              className="text-[var(--qd-accent)]"
-                            />
-                          </span>
-
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold">
-                              {invoice.description ||
-                                "Invoice"}
-                            </p>
-
-                            <p className="mt-1 text-xs text-[var(--qd-text-muted)]">
-                              {formatDate(
-                                invoice.date ||
-                                invoice.createdAt
-                              )}
-                            </p>
-
-                            <p className="mt-1 text-xs text-[var(--qd-text-muted)]">
-                              {invoice.number ||
-                                "No invoice number"}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          <Status
-                            value={invoice.status}
-                          />
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleInvoice(invoice)
-                            }
-                            className={secondary}
-                          >
-                            <Download size={16} />
-
-                            Invoice PDF
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-                </div>
-              ) : (
-                <p className="p-6 text-sm text-[var(--qd-text-secondary)]">
-                  {billing.historyAvailable
-                    ? "No invoices found."
-                    : "Invoice history is not available yet."}
-                </p>
-              )}
-            </section>
-
             {/* MANAGE SUBSCRIPTION */}
 
             <section
               className={`${panel} flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6`}
             >
               <div className="min-w-0">
-                <h2 className="text-base font-semibold">
+                <h2 style={headingSize.panel} className="font-semibold">
                   Manage your subscription
                 </h2>
 
-                <p className="mt-2 max-w-xl text-xs leading-6 text-[var(--qd-text-secondary)]">
+                <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--qd-text-secondary)]">
                   {billing.isOneTime
                     ? "Your one-time plan does not renew automatically."
                     : billing.isFree

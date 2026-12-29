@@ -70,6 +70,14 @@ const EASE = [0.22, 1, 0.36, 1];
    SHARED UI STYLES
 ============================================================ */
 
+/* Same heading sizes as the other dashboard pages. */
+const headingSize = {
+  popup: { fontSize: "clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem)", lineHeight: 1.3 },
+  hero: { fontSize: "clamp(2.0625rem, 1.6rem + 2vw, 2.875rem)", lineHeight: 1.2 },
+  section: { fontSize: "clamp(1.3125rem, 1.15rem + 0.7vw, 1.625rem)", lineHeight: 1.3 },
+  item: { fontSize: "1rem", lineHeight: 1.4 },
+};
+
 const UI = {
   primary: `
     inline-flex
@@ -717,12 +725,11 @@ export default function DownloadsPage() {
             <div className="min-w-0">
               <h2
                 id="downloads-workspace-title"
+                style={headingSize.section}
                 className="
-                  text-[17px]
                   font-semibold
                   tracking-[-0.03em]
                   text-[var(--qd-text-primary)]
-                  sm:text-[18px]
                 "
               >
                 Download history
@@ -731,7 +738,7 @@ export default function DownloadsPage() {
               <p
                 className="
                   mt-1.5
-                  text-[12px]
+                  text-[14px]
                   leading-5
                   text-[var(--qd-text-secondary)]
                 "
@@ -1203,6 +1210,7 @@ function DownloadsHeader({
           </div>
 
           <motion.h1
+            style={headingSize.hero}
             initial={
               reducedMotion
                 ? false
@@ -1222,10 +1230,8 @@ function DownloadsHeader({
             }}
             className="
               max-w-[620px]
-              text-[clamp(28px,3vw,41px)]
               font-semibold
-              leading-[1.16]
-              tracking-[-0.055em]
+              tracking-[-0.035em]
               text-[var(--qd-text-primary)]
             "
           >
@@ -1830,14 +1836,14 @@ function DownloadRow({
           "
         >
           <h3
+            style={headingSize.item}
             title={item.cvTitle}
             className="
               truncate
-              text-[14px]
+              text-[16px]
               font-semibold
               tracking-[-0.02em]
               text-[var(--qd-text-primary)]
-              sm:text-[15px]
             "
           >
             {item.cvTitle}
@@ -1848,7 +1854,7 @@ function DownloadRow({
             className="
               mt-1.5
               truncate
-              text-[11px]
+              text-[13px]
               text-[var(--qd-text-secondary)]
             "
           >
@@ -1878,7 +1884,7 @@ function DownloadRow({
                 bg-[var(--qd-background-muted)]
                 px-2
                 py-1
-                text-[10px]
+                text-[12px]
                 font-semibold
                 text-[var(--qd-text-secondary)]
               "
@@ -1890,7 +1896,7 @@ function DownloadRow({
 
             <span
               className="
-                text-[11px]
+                text-[13px]
                 text-[var(--qd-text-muted)]
               "
             >
@@ -1907,7 +1913,7 @@ function DownloadRow({
               min-w-0
               items-center
               gap-1.5
-              text-[11px]
+              text-[13px]
               text-[var(--qd-text-muted)]
             "
           >
@@ -2127,7 +2133,7 @@ function StatusBadge({ status }) {
         rounded-[6px]
         px-2
         py-1
-        text-[10px]
+        text-[12px]
         font-medium
         ${config.className}
       `}
@@ -2374,14 +2380,8 @@ function DeleteDownloadModal({
 
         <h2
           id={titleId}
-          className="
-            mt-6
-            text-[23px]
-            font-semibold
-            leading-tight
-            tracking-[-0.045em]
-            text-[var(--qd-text-primary)]
-          "
+          style={headingSize.popup}
+          className="mt-6 font-semibold tracking-[-0.03em] text-[var(--qd-text-primary)]"
         >
           Delete download record?
         </h2>

@@ -556,20 +556,20 @@ if (accessError || !hasAccess || error) {
             </div>
 
             {/* TITLE */}
-            <h1
-              id="cv-status-title"
-              className="
-                mt-4
-                text-[27px]
-                font-semibold
-                leading-[1.15]
-                tracking-[-0.055em]
-                text-text-primary
-                sm:text-[32px]
-              "
-            >
-              {title}
-            </h1>
+         <h1
+  id="cv-status-title"
+  className="
+    mt-4
+    text-[22px]!
+    sm:text-[25px]!
+    font-semibold!
+    leading-[1.25]!
+    tracking-[-0.025em]!
+    text-text-primary
+  "
+>
+  {title}
+</h1>
 
             {/* DESCRIPTION */}
             <p
@@ -692,11 +692,29 @@ if (accessError || !hasAccess || error) {
 
           <motion.header {...fade} transition={{ ...fade.transition, delay: 0.06 }}
             className="mb-5 flex flex-col gap-4 rounded-2xl border border-border bg-surface px-4 py-5 shadow-[0_8px_30px_rgba(7,24,63,0.04)] sm:p-6 md:flex-row md:items-center md:justify-between md:gap-6">
-            <div className="min-w-0">
-              <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#078C88] dark:text-accent"><CheckCircle2 size={15} /> Payment successful</p>
-              <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.055em] sm:text-[32px]">Your CV is ready</h1>
-              <p className="mt-2 text-[13px] leading-6 text-text-secondary">{config.name} · Download your CV in your preferred format.</p>
-            </div>
+        <div className="min-w-0">
+<p
+  id="cv-payment-label"
+  className="mb-2 flex items-center gap-2 uppercase text-[#078C88] dark:text-accent"
+>
+  <CheckCircle2 size={15} />
+  Payment successful
+</p>
+
+  <h1
+    id="cv-ready-title"
+    className="text-text-primary"
+  >
+    Your CV is ready
+  </h1>
+
+  <p
+    id="cv-ready-description"
+    className="mt-2 text-text-secondary"
+  >
+    {config.name} · Download your CV in your preferred format.
+  </p>
+</div>
             <div className="hidden shrink-0 items-center gap-2 md:flex">
               <DownloadPDF /><DownloadWord />
             </div>
@@ -724,6 +742,28 @@ if (accessError || !hasAccess || error) {
         <div className="fixed inset-x-0 bottom-0 z-[90] border-t border-border bg-surface/95 px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-12px_35px_rgba(7,24,63,0.09)] backdrop-blur-md md:hidden">
           <div className="mx-auto flex max-w-[580px] items-center gap-2"><DownloadPDF /><DownloadWord /></div>
         </div>
+      <style>{`
+        #qorliq-cv-pdf h1 {
+          font-size: 34px !important;
+          line-height: 1.12 !important;
+          overflow-wrap: anywhere;
+        }
+        #qorliq-cv-pdf h1.text-3xl { font-size: 28px !important; }
+        #qorliq-cv-pdf h1.text-4xl { font-size: 32px !important; }
+        #qorliq-cv-pdf h1.text-6xl { font-size: 38px !important; }
+        #qorliq-cv-pdf h1 + p.text-lg,
+        #qorliq-cv-pdf h1 + p.text-xl { font-size: 16px !important; }
+        #qorliq-cv-pdf h2 {
+          font-size: 14px !important;
+          line-height: 1.35 !important;
+          letter-spacing: 0.1em !important;
+        }
+        #qorliq-cv-pdf :is(h3, h4) {
+          font-size: 13px !important;
+          line-height: 1.35 !important;
+        }
+        #qorliq-cv-pdf h3[class~="text-[12px]"] { font-size: 12px !important; }
+      `}</style>
       </main>
       <CVBuilderFooter/>
     </DownloadProvider>

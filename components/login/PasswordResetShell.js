@@ -35,12 +35,12 @@ export default function PasswordResetShell({
               className="hidden h-auto w-[158px] dark:block lg:w-[185px]"
             />
 
-            <h1
-              id="password-reset-title"
-              className="mt-6 text-[27px] font-semibold leading-tight tracking-[-0.045em] text-text-primary sm:text-[31px]"
-            >
-              {title}
-            </h1>
+<h1
+  id="password-reset-title"
+  className="mt-6 text-[20px]! sm:text-[22px]! lg:text-[30px]! font-semibold! leading-[1.3]! tracking-[-0.03em]! text-text-primary"
+>
+  {title}
+</h1>
             <p className="mt-2 text-[13px] leading-relaxed text-text-secondary sm:text-[14px]">
               {description}
             </p>

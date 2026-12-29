@@ -31,7 +31,7 @@ import {
 ========================================================= */
 
 const inputClass =
-  "mt-2 h-12 w-full rounded-xl border border-border bg-background px-4 text-[14px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:opacity-60";
+  "mt-2 h-12 w-full rounded-xl border border-border bg-background px-4 text-[16px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:opacity-60";
 
 /* =========================================================
    NOTIFICATION COMPONENT
@@ -165,7 +165,7 @@ function Notice({
         {/* NOTIFICATION CONTENT */}
 
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-bold">
+          <p className="text-[16px] font-bold">
             {success
               ? "Success"
               : "Something went wrong"}
@@ -175,7 +175,7 @@ function Notice({
             className="
               mt-0.5
               break-words
-              text-[13px]
+              text-[14px]
               leading-relaxed
             "
           >
@@ -526,7 +526,7 @@ export default function ResetPasswordContent() {
                 px-4
                 py-3
 
-                text-[13px]
+                text-[14px]
                 leading-relaxed
                 text-emerald-900
               "
@@ -566,7 +566,7 @@ export default function ResetPasswordContent() {
 
                 px-4
 
-                text-[13px]
+                text-[14px]
                 font-semibold
                 text-white
 
@@ -612,7 +612,7 @@ export default function ResetPasswordContent() {
               <label
                 htmlFor="new-password"
                 className="
-                  text-[12px]
+                  text-[14px]
                   font-semibold
                   text-text-primary
                 "
@@ -702,7 +702,7 @@ export default function ResetPasswordContent() {
               <p
                 className="
                   mt-2
-                  text-[12px]
+                  text-[14px]
                   leading-relaxed
                   text-text-muted
                 "
@@ -720,7 +720,7 @@ export default function ResetPasswordContent() {
               <label
                 htmlFor="confirm-password"
                 className="
-                  text-[12px]
+                  text-[14px]
                   font-semibold
                   text-text-primary
                 "
@@ -832,7 +832,7 @@ export default function ResetPasswordContent() {
 
                 px-4
 
-                text-[13px]
+                text-[14px]
                 font-semibold
                 text-white
 
@@ -891,7 +891,7 @@ export default function ResetPasswordContent() {
             items-center
             gap-2
 
-            text-[13px]
+            text-[14px]
             font-semibold
             text-text-secondary
 

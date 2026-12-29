@@ -215,6 +215,14 @@ function normalizeCV(cv) {
    SHARED STYLES
 ============================================================ */
 
+/* Heading sizes: one place for the whole page.
+   Inline styles so global h1/h2/h3 rules cannot override them. */
+const headingSize = {
+hero: { fontSize: "clamp(2.0625rem, 1.6rem + 2vw, 2.875rem)", lineHeight: 1.2 },
+  section: { fontSize: "clamp(1.3125rem, 1.15rem + 0.7vw, 1.625rem)", lineHeight: 1.3 },
+  panel: { fontSize: "clamp(1.1875rem, 1.1rem + 0.3vw, 1.3125rem)", lineHeight: 1.35 },
+};
+
 const styles = {
   panel: `
     min-w-0
@@ -272,11 +280,9 @@ const styles = {
   `,
 
   sectionTitle: `
-    text-[15px]
     font-semibold
-    tracking-[-0.025em]
+    tracking-[-0.02em]
     text-[var(--qd-text-primary)]
-    sm:text-[16px]
   `,
 };
 
@@ -316,6 +322,7 @@ function Skeleton({
 }
 
 function SectionIntro({
+  id,
   eyebrow,
   title,
   description,
@@ -349,7 +356,11 @@ function SectionIntro({
           </p>
         )}
 
-        <h2 className={styles.sectionTitle}>
+        <h2
+          id={id}
+          className={styles.sectionTitle}
+          style={headingSize.section}
+        >
           {title}
         </h2>
 
@@ -804,6 +815,7 @@ function DashboardOverview({
       className="min-w-0"
     >
       <SectionIntro
+        id="dashboard-overview-heading"
         eyebrow="Overview"
         title="Your activity"
         description="A clear view of your CV workspace."
@@ -978,9 +990,10 @@ function CVRow({
         <div className="min-w-0 flex-1">
           <h3
             title={cv.name}
+            style={{ fontSize: "1rem", lineHeight: 1.4 }}
             className="
               truncate
-              text-[13px]
+              text-[16px]
               font-semibold
               tracking-[-0.015em]
               text-[var(--qd-text-primary)]
@@ -1253,12 +1266,13 @@ function RecentCVsPanel({
         "
       >
         <div className="min-w-0">
-          <h2
+          <h3
             id="recent-cvs-title"
             className={styles.sectionTitle}
+            style={headingSize.panel}
           >
             Recent CVs
-          </h2>
+          </h3>
 
           <p
             className="
@@ -1494,12 +1508,13 @@ function SubscriptionPanel({
         "
       >
         <div>
-          <h2
+          <h3
             id="subscription-title"
             className={styles.sectionTitle}
+            style={headingSize.panel}
           >
             Subscription
-          </h2>
+          </h3>
 
           <p
             className="
@@ -2027,7 +2042,7 @@ function AnimatedResumePreview() {
             <motion.div {...entrance(0.65)}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3
+                  <p
                     className="
                       text-[13px]
                       font-bold
@@ -2038,7 +2053,7 @@ function AnimatedResumePreview() {
                     "
                   >
                     Alex Morgan
-                  </h3>
+                  </p>
 
                   <p
                     className="
@@ -2597,33 +2612,23 @@ function WorkspaceIntro({
           <motion.h1
             id="workspace-title"
             variants={textVariants}
+            style={headingSize.hero}
             className="
-              max-w-[600px]
-
-              text-[clamp(28px,3vw,43px)]
-
+              max-w-[520px]
+              text-balance
+              break-words
               font-semibold
-              leading-[1.14]
-
-              tracking-[-0.058em]
-
+              tracking-[-0.035em]
               text-[var(--qd-text-primary)]
             "
           >
             {firstName ? (
               <>
-                Welcome back,
-                <br />
-                <span className="text-[var(--qd-text-primary)]">
-                  {firstName}.
-                </span>
+                Welcome back, <br className="sm:hidden" />
+                {firstName}.
               </>
             ) : (
-              <>
-                Your next opportunity
-                <br />
-                starts here.
-              </>
+              "Your next opportunity starts here."
             )}
           </motion.h1>
 
@@ -3282,7 +3287,11 @@ export default function DashboardPage() {
             WORKSPACE INTRODUCTION
         =============================================== */}
 
-        <WorkspaceIntro userName={userName} />
+        <WorkspaceIntro
+          userName={userName}
+          totalCVs={cvs.length}
+          completedCVs={completedCVs}
+        />
 
         {/* ===============================================
             UNIFIED DASHBOARD STATISTICS
@@ -3326,6 +3335,7 @@ export default function DashboardPage() {
           className="min-w-0"
         >
           <SectionIntro
+            id="documents-heading"
             eyebrow="Workspace"
             title="Your documents"
             description="Continue working on your recent CVs or manage your account."

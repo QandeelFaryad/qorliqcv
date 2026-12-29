@@ -488,6 +488,73 @@ export default function Footer() {
             >
               Learn more about our subscription terms.
             </Link>
+            {/* STRIPE & PAYMENT METHODS */}
+
+<div className="mt-6 w-full max-w-[440px]">
+  {/* STRIPE LOGO */}
+
+  <div className="flex items-center gap-2">
+    <span className="text-[12px] font-medium text-text-secondary">
+      Payments powered by
+    </span>
+
+    <img
+      src="https://cdn.simpleicons.org/stripe/635BFF"
+      alt="Stripe"
+      width={48}
+      height={24}
+      loading="lazy"
+      className="h-6 w-auto object-contain"
+    />
+  </div>
+
+  {/* ACCEPTED CARDS */}
+
+  <div className="mt-3 flex flex-wrap items-center gap-2">
+    {[
+      { name: "Visa", icon: "visa" },
+      { name: "Mastercard", icon: "mastercard" },
+      { name: "American Express", icon: "amex" },
+      { name: "Discover", icon: "discover" },
+      { name: "Diners Club", icon: "diners" },
+      { name: "JCB", icon: "jcb" },
+      { name: "UnionPay", icon: "unionpay" },
+    ].map((card) => (
+      <div
+        key={card.name}
+        title={card.name}
+        className="
+          flex
+          h-[26px]
+          w-[40px]
+          items-center
+          justify-center
+          overflow-hidden
+          rounded-[5px]
+          border
+          border-black/10
+          bg-white
+          shadow-sm
+          transition-transform
+          duration-200
+          hover:-translate-y-0.5
+          sm:h-[29px]
+          sm:w-[45px]
+          dark:border-white/15
+        "
+      >
+        <img
+          src={`https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons/flat/${card.icon}.svg`}
+          alt={card.name}
+          width={45}
+          height={29}
+          loading="lazy"
+          className="h-full w-full object-contain"
+        />
+      </div>
+    ))}
+  </div>
+</div>
 
             {/* BRAND ACTIONS */}
 

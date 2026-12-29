@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   Bell,
@@ -21,10 +27,7 @@ import {
   RefreshCw,
   Sun,
   Moon,
-  X,
-  Check,
   ArrowRight,
-  Sparkles,
 } from "lucide-react";
 
 import {
@@ -34,26 +37,10 @@ import {
 } from "motion/react";
 
 /* =========================================================
-   DESIGN CONFIGURATION
+   CONFIGURATION
 ========================================================= */
 
 const EASE = [0.22, 1, 0.36, 1];
-
-const COLORS = {
-  primary: "var(--qd-text-primary)",
-  secondary: "var(--qd-text-secondary)",
-  muted: "var(--qd-text-muted)",
-  surface: "var(--qd-surface)",
-  surfaceSecondary: "var(--qd-surface-secondary)",
-  backgroundSoft: "var(--qd-background-soft)",
-  backgroundMuted: "var(--qd-background-muted)",
-  border: "var(--qd-border)",
-  accent: "var(--qd-accent)",
-};
-
-/* =========================================================
-   PAGE INFORMATION — EXISTING ROUTES PRESERVED
-========================================================= */
 
 const pageDetails = {
   "/dashboard": {
@@ -106,7 +93,7 @@ const pageDetails = {
 };
 
 /* =========================================================
-   HELPERS — EXISTING FUNCTIONALITY PRESERVED
+   HELPER FUNCTIONS
 ========================================================= */
 
 function getTimestamp(value) {
@@ -144,7 +131,7 @@ function getInitials(name = "") {
 }
 
 /* =========================================================
-   BUILD NOTIFICATIONS — EXISTING LOGIC PRESERVED
+   BUILD NOTIFICATIONS
 ========================================================= */
 
 function buildNotifications(cvs, downloads) {
@@ -209,8 +196,7 @@ function buildNotifications(cvs, downloads) {
     const id = record._id || record.id;
 
     const timestamp = getTimestamp(
-      record.downloadedAt ||
-        record.createdAt
+      record.downloadedAt || record.createdAt
     );
 
     if (!id || timestamp === null) continue;
@@ -236,6 +222,7 @@ function buildNotifications(cvs, downloads) {
     ).toLowerCase();
 
     let title = "Download activity";
+
     let message =
       "A download request was recorded.";
 
@@ -250,17 +237,17 @@ function buildNotifications(cvs, downloads) {
     ) {
       if (format === "pdf") {
         title = "PDF downloaded";
+
         message =
           "Your CV PDF download was recorded as completed.";
 
         iconClass =
           "bg-red-500/10 text-red-600";
       } else if (
-        ["docx", "doc", "word"].includes(
-          format
-        )
+        ["docx", "doc", "word"].includes(format)
       ) {
         title = "Word file downloaded";
+
         message =
           "Your CV Word download was recorded as completed.";
 
@@ -270,11 +257,13 @@ function buildNotifications(cvs, downloads) {
           "bg-indigo-500/10 text-indigo-600";
       } else {
         title = "CV downloaded";
+
         message =
           "Your CV download was recorded as completed.";
       }
     } else if (status === "pending") {
       title = "Download pending";
+
       message =
         "Your CV download request is pending.";
 
@@ -282,6 +271,7 @@ function buildNotifications(cvs, downloads) {
         "bg-orange-500/10 text-orange-600";
     } else if (status === "failed") {
       title = "Download failed";
+
       message =
         "Your CV download was recorded as failed.";
 
@@ -289,6 +279,7 @@ function buildNotifications(cvs, downloads) {
         "bg-red-500/10 text-red-600";
     } else if (status === "expired") {
       title = "Download expired";
+
       message =
         "Your CV download record is marked as expired.";
 
@@ -314,15 +305,13 @@ function buildNotifications(cvs, downloads) {
 }
 
 /* =========================================================
-   ACTIVITY TIME
+   FORMAT NOTIFICATION TIME
 ========================================================= */
 
 function formatActivityTime(timestamp) {
   const minutes = Math.max(
     0,
-    Math.floor(
-      (Date.now() - timestamp) / 60000
-    )
+    Math.floor((Date.now() - timestamp) / 60000)
   );
 
   if (minutes < 1) return "Just now";
@@ -347,17 +336,18 @@ function formatActivityTime(timestamp) {
 
   if (days < 7) return `${days} days ago`;
 
-  return new Date(
-    timestamp
-  ).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return new Date(timestamp).toLocaleDateString(
+    "en-GB",
+    {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }
+  );
 }
 
 /* =========================================================
-   FETCH RECORDS — EXISTING API LOGIC PRESERVED
+   FETCH RECORDS
 ========================================================= */
 
 async function fetchRecords(url, key, signal) {
@@ -414,18 +404,14 @@ function HeaderIconButton({
       aria-label={label}
       aria-expanded={expanded}
       whileHover={
-        reducedMotion
-          ? undefined
-          : { y: -1 }
+        reducedMotion ? undefined : { y: -1 }
       }
       whileTap={
         reducedMotion
           ? undefined
           : { scale: 0.94 }
       }
-      transition={{
-        duration: 0.18,
-      }}
+      transition={{ duration: 0.18 }}
       className={`
         relative
         inline-flex
@@ -465,7 +451,7 @@ function HeaderIconButton({
 }
 
 /* =========================================================
-   ANIMATED LIGHT / DARK THEME TOGGLE
+   DASHBOARD THEME TOGGLE
 ========================================================= */
 
 function DashboardThemeToggle({
@@ -490,14 +476,10 @@ function DashboardThemeToggle({
           ? "Switch to light mode"
           : "Switch to dark mode"
       }
-      title={
-        isDark ? "Light mode" : "Dark mode"
-      }
+      title={isDark ? "Light mode" : "Dark mode"}
       aria-pressed={isDark}
       whileHover={
-        reducedMotion
-          ? undefined
-          : { y: -1 }
+        reducedMotion ? undefined : { y: -1 }
       }
       whileTap={
         reducedMotion
@@ -559,9 +541,7 @@ function DashboardThemeToggle({
               scale: 0.6,
             }}
             transition={{
-              duration: reducedMotion
-                ? 0
-                : 0.25,
+              duration: reducedMotion ? 0 : 0.25,
               ease: EASE,
             }}
             className="
@@ -571,10 +551,7 @@ function DashboardThemeToggle({
               text-[var(--qd-accent)]
             "
           >
-            <Sun
-              size={20}
-              strokeWidth={1.9}
-            />
+            <Sun size={20} strokeWidth={1.9} />
           </motion.span>
         ) : (
           <motion.span
@@ -599,9 +576,7 @@ function DashboardThemeToggle({
               scale: 0.6,
             }}
             transition={{
-              duration: reducedMotion
-                ? 0
-                : 0.25,
+              duration: reducedMotion ? 0 : 0.25,
               ease: EASE,
             }}
             className="
@@ -610,10 +585,7 @@ function DashboardThemeToggle({
               justify-center
             "
           >
-            <Moon
-              size={20}
-              strokeWidth={1.9}
-            />
+            <Moon size={20} strokeWidth={1.9} />
           </motion.span>
         )}
       </AnimatePresence>
@@ -667,13 +639,12 @@ function UserAvatar({
         shrink-0
         items-center
         justify-center
-
         rounded-xl
+
         border
         border-[var(--qd-border)]
 
         bg-[var(--qd-background-muted)]
-
         font-semibold
         text-[var(--qd-text-primary)]
       `}
@@ -704,7 +675,6 @@ function ProfileMenuLink({
         w-full
         items-center
         gap-3
-
         rounded-xl
         px-3
 
@@ -751,8 +721,6 @@ function ProfileMenuLink({
 
 export default function DashboardHeader({
   onMobileMenuOpen,
-
-  // Independent dashboard theme
   theme = "light",
   onThemeToggle,
   themeReady = true,
@@ -771,10 +739,8 @@ export default function DashboardHeader({
      STATES
   ===================================================== */
 
-  const [
-    isProfileOpen,
-    setIsProfileOpen,
-  ] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] =
+    useState(false);
 
   const [
     isNotificationsOpen,
@@ -793,25 +759,26 @@ export default function DashboardHeader({
   const [logoutError, setLogoutError] =
     useState("");
 
-  const [
-    activityState,
-    setActivityState,
-  ] = useState({
-    owner: "",
-    items: [],
-    loading: true,
-    error: "",
-  });
+  const [activityState, setActivityState] =
+    useState({
+      owner: "",
+      items: [],
+      loading: true,
+      error: "",
+    });
 
-  const [navbarHidden, setNavbarHidden] = useState(false);
-  const headerRef = useRef(null);
+  /* =====================================================
+     REFERENCES
+  ===================================================== */
+
   const logoutLock = useRef(false);
 
   const profileMenuRef = useRef(null);
+
   const notificationMenuRef = useRef(null);
 
   /* =====================================================
-     ACCOUNT DATA
+     USER INFORMATION
   ===================================================== */
 
   const accountKey =
@@ -827,15 +794,15 @@ export default function DashboardHeader({
     name:
       status === "loading"
         ? "Loading..."
-        : session?.user?.name ||
-          "User",
+        : session?.user?.name || "User",
 
-    email:
-      session?.user?.email || "",
+    email: session?.user?.email || "",
 
-    image:
-      session?.user?.image || "",
+    image: session?.user?.image || "",
   };
+
+  const buttonTextColor =
+    theme === "dark" ? "#061747" : "#FFFFFF";
 
   /* =====================================================
      NOTIFICATION DATA
@@ -872,19 +839,11 @@ export default function DashboardHeader({
       return pageDetails[pathname];
     }
 
-    const matchingPath = Object.keys(
-      pageDetails
-    )
-      .filter(
-        (path) => path !== "/dashboard"
-      )
-      .sort(
-        (a, b) => b.length - a.length
-      )
+    const matchingPath = Object.keys(pageDetails)
+      .filter((path) => path !== "/dashboard")
+      .sort((a, b) => b.length - a.length)
       .find((path) =>
-        pathname.startsWith(
-          `${path}/`
-        )
+        pathname.startsWith(`${path}/`)
       );
 
     return (
@@ -897,12 +856,11 @@ export default function DashboardHeader({
   }, [pathname]);
 
   /* =====================================================
-     FETCH RECENT ACTIVITY — PRESERVED
+     LOAD NOTIFICATIONS
   ===================================================== */
 
   useEffect(() => {
-    const controller =
-      new AbortController();
+    const controller = new AbortController();
 
     let active = true;
     let timedOut = false;
@@ -915,8 +873,7 @@ export default function DashboardHeader({
         error: "",
       });
 
-      return () =>
-        controller.abort();
+      return () => controller.abort();
     }
 
     const timeout = setTimeout(() => {
@@ -925,48 +882,43 @@ export default function DashboardHeader({
     }, 15000);
 
     async function loadActivity() {
-      setActivityState(
-        (previous) => ({
-          owner: accountKey,
+      setActivityState((previous) => ({
+        owner: accountKey,
 
-          items:
-            previous.owner === accountKey
-              ? previous.items
-              : [],
+        items:
+          previous.owner === accountKey
+            ? previous.items
+            : [],
 
-          loading: true,
-          error: "",
-        })
-      );
+        loading: true,
+        error: "",
+      }));
 
       try {
-        const [
-          cvs,
-          downloads,
-        ] = await Promise.all([
-          fetchRecords(
-            "/api/cv",
-            "cvs",
-            controller.signal
-          ),
+        const [cvs, downloads] =
+          await Promise.all([
+            fetchRecords(
+              "/api/cv",
+              "cvs",
+              controller.signal
+            ),
 
-          fetchRecords(
-            "/api/downloads",
-            "downloads",
-            controller.signal
-          ),
-        ]);
+            fetchRecords(
+              "/api/downloads",
+              "downloads",
+              controller.signal
+            ),
+          ]);
 
         if (!active) return;
 
         setActivityState({
           owner: accountKey,
 
-          items:
-            buildNotifications(
-              cvs,
-              downloads
-            ),
+          items: buildNotifications(
+            cvs,
+            downloads
+          ),
 
           loading: false,
           error: "",
@@ -996,20 +948,14 @@ export default function DashboardHeader({
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [
-    accountKey,
-    pathname,
-    reloadKey,
-  ]);
+  }, [accountKey, pathname, reloadKey]);
 
   /* =====================================================
-     OUTSIDE CLICK / ESCAPE
+     CLOSE DROPDOWNS ON OUTSIDE CLICK
   ===================================================== */
 
   useEffect(() => {
-    const handleOutsideClick = (
-      event
-    ) => {
+    const handleOutsideClick = (event) => {
       if (
         profileMenuRef.current &&
         !profileMenuRef.current.contains(
@@ -1029,17 +975,10 @@ export default function DashboardHeader({
       }
     };
 
-    const handleKeyDown = (
-      event
-    ) => {
-      if (
-        event.key === "Escape"
-      ) {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
         setIsProfileOpen(false);
-
-        setIsNotificationsOpen(
-          false
-        );
+        setIsNotificationsOpen(false);
       }
     };
 
@@ -1066,199 +1005,6 @@ export default function DashboardHeader({
     };
   }, []);
 
-/* =====================================================
-   MOBILE ONLY NAVBAR HIDE / SHOW
-   Scroll Down = Hide
-   Scroll Up = Show
-   Desktop & Tablet = Always Visible
-===================================================== */
-
-useEffect(() => {
-  const mobileQuery = window.matchMedia(
-    "(max-width: 767px)"
-  );
-
-  const root =
-    document.scrollingElement ||
-    document.documentElement;
-
-  const positions = new WeakMap();
-
-  const threshold = 8;
-
-  const getScrollTop = (element) => {
-    const max = Math.max(
-      0,
-      element.scrollHeight - element.clientHeight
-    );
-
-    return Math.max(
-      0,
-      Math.min(element.scrollTop, max)
-    );
-  };
-
-  const explicitScroll = document.querySelector(
-    "[data-dashboard-scroll]"
-  );
-
-  const main = document.querySelector("main");
-
-  const resetPositions = () => {
-    positions.set(root, getScrollTop(root));
-
-    if (explicitScroll) {
-      positions.set(
-        explicitScroll,
-        getScrollTop(explicitScroll)
-      );
-    }
-
-    if (main) {
-      positions.set(main, getScrollTop(main));
-
-      let parent = main.parentElement;
-
-      while (parent) {
-        positions.set(
-          parent,
-          getScrollTop(parent)
-        );
-
-        parent = parent.parentElement;
-      }
-    }
-  };
-
-  const handleScroll = (event) => {
-    // Mobile devices only
-    if (!mobileQuery.matches) return;
-
-    const target = event.target;
-
-    const isPageScroll =
-      target === document ||
-      target === window ||
-      target === document.documentElement ||
-      target === document.body;
-
-    const scroller = isPageScroll
-      ? root
-      : target;
-
-    if (!(scroller instanceof HTMLElement)) {
-      return;
-    }
-
-    // Ignore dropdowns and sidebar scrolling
-    if (!isPageScroll) {
-      if (
-        headerRef.current?.contains(scroller) ||
-        scroller.closest(
-          "aside, nav, textarea, [role='dialog'], [contenteditable='true'], [data-ignore-header-scroll]"
-        )
-      ) {
-        return;
-      }
-
-      if (
-        explicitScroll &&
-        scroller !== explicitScroll
-      ) {
-        return;
-      }
-
-      if (
-        !explicitScroll &&
-        main &&
-        !scroller.contains(main) &&
-        !main.contains(scroller)
-      ) {
-        return;
-      }
-    }
-
-    const current = getScrollTop(scroller);
-    const previous = positions.get(scroller);
-
-    // Always show navbar at the top
-    if (current <= 10) {
-      setNavbarHidden(false);
-      positions.set(scroller, current);
-      return;
-    }
-
-    if (previous === undefined) {
-      positions.set(scroller, current);
-      return;
-    }
-
-    const delta = current - previous;
-
-    if (Math.abs(delta) < threshold) {
-      return;
-    }
-
-    positions.set(scroller, current);
-
-    if (delta > 0) {
-      // Scroll down — Hide navbar
-      setNavbarHidden(true);
-      setIsProfileOpen(false);
-      setIsNotificationsOpen(false);
-    } else {
-      // Scroll up — Show navbar
-      setNavbarHidden(false);
-    }
-  };
-
-  const handleScreenChange = () => {
-    // Remove previous scroll listener
-    window.removeEventListener(
-      "scroll",
-      handleScroll,
-      true
-    );
-
-    // Always restore navbar visibility
-    setNavbarHidden(false);
-
-    // Enable scrolling functionality on mobile only
-    if (mobileQuery.matches) {
-      resetPositions();
-
-      window.addEventListener(
-        "scroll",
-        handleScroll,
-        {
-          capture: true,
-          passive: true,
-        }
-      );
-    }
-  };
-
-  handleScreenChange();
-
-  mobileQuery.addEventListener(
-    "change",
-    handleScreenChange
-  );
-
-  return () => {
-    window.removeEventListener(
-      "scroll",
-      handleScroll,
-      true
-    );
-
-    mobileQuery.removeEventListener(
-      "change",
-      handleScreenChange
-    );
-  };
-}, [pathname]);
-
   /* =====================================================
      RESET MENUS ON NAVIGATION
   ===================================================== */
@@ -1268,10 +1014,7 @@ useEffect(() => {
     setIsNotificationsOpen(false);
     setShowAll(false);
     setLogoutError("");
-  }, [
-    pathname,
-    accountKey,
-  ]);
+  }, [pathname, accountKey]);
 
   /* =====================================================
      TOGGLE NOTIFICATIONS
@@ -1279,10 +1022,7 @@ useEffect(() => {
 
   const toggleNotifications = () => {
     if (!isNotificationsOpen) {
-      setReloadKey(
-        (value) => value + 1
-      );
-
+      setReloadKey((value) => value + 1);
       setShowAll(false);
     }
 
@@ -1294,60 +1034,72 @@ useEffect(() => {
   };
 
   /* =====================================================
-     LOGOUT — CLEAR NEXTAUTH SESSION BEFORE REDIRECT
+     LOGOUT
   ===================================================== */
+
   const handleLogout = async () => {
     if (logoutLock.current) return;
 
     logoutLock.current = true;
+
     setLoggingOut(true);
     setLogoutError("");
 
     try {
-      // Always call NextAuth, rather than delegating to a redirect-only prop.
       await signOut({
         redirect: false,
         callbackUrl: "/login",
       });
 
-      // Do not navigate until the server confirms the session is gone.
-      const response = await fetch("/api/auth/session", {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: {
-          Accept: "application/json",
-        },
-      });
+      const response = await fetch(
+        "/api/auth/session",
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
 
       if (!response.ok) {
-        throw new Error("Could not verify logout.");
+        throw new Error(
+          "Could not verify logout."
+        );
       }
 
-      const activeSession = await response.json();
+      const activeSession =
+        await response.json();
 
       if (
         activeSession !== null &&
-        (
-          typeof activeSession !== "object" ||
+        (typeof activeSession !== "object" ||
           Array.isArray(activeSession) ||
-          Object.keys(activeSession).length > 0
-        )
+          Object.keys(activeSession).length > 0)
       ) {
-        throw new Error("Your session is still active.");
+        throw new Error(
+          "Your session is still active."
+        );
       }
 
       setIsProfileOpen(false);
       setIsNotificationsOpen(false);
 
-      // A full navigation clears stale dashboard state and replaces history.
       window.location.replace("/login");
     } catch (error) {
-      console.error("Dashboard logout failed:", error);
+      console.error(
+        "Dashboard logout failed:",
+        error
+      );
+
       setLogoutError(
         "Unable to log out. Please try again."
       );
+
       logoutLock.current = false;
+
       setLoggingOut(false);
     }
   };
@@ -1357,1094 +1109,1082 @@ useEffect(() => {
   ===================================================== */
 
   return (
-    <motion.div
-      ref={headerRef}
-      initial={false}
-      animate={{ height: navbarHidden ? 0 : "auto" }}
-      transition={{
-        duration: reducedMotion ? 0 : 0.32,
-        ease: EASE,
-      }}
-      className="sticky top-0 z-30 shrink-0"
-      style={{ pointerEvents: navbarHidden ? "none" : "auto" }}
-      onFocusCapture={() => setNavbarHidden(false)}
-    >
-    <motion.header
-      initial={false}
-      animate={{
-        y: navbarHidden ? "-100%" : "0%",
-        opacity: navbarHidden ? 0 : 1,
-      }}
-      transition={{
-        duration: reducedMotion ? 0 : 0.32,
-        ease: EASE,
-      }}
-      className="
-        relative
-        z-30
-        shrink-0
-
-        border-b
-        border-[var(--qd-border)]
-
-        bg-[var(--qd-surface)]
-
-        text-[var(--qd-text-primary)]
-
-        transition-colors
-        duration-300
-      "
-    >
+    <>
       {/* ===============================================
-          MAIN HEADER
+          STICKY HEADER
       =============================================== */}
 
-      <div
+      <header
         className="
-          flex
-          min-h-[82px]
-          items-center
-          gap-2.5
+          sticky
+          top-0
+          z-30
+          w-full
+          shrink-0
 
-          px-4
+          border-b
+          border-[var(--qd-border)]
 
-          sm:gap-3
-          sm:px-6
+          bg-[var(--qd-surface)]
+          text-[var(--qd-text-primary)]
 
-          lg:px-8
+          transition-colors
+          duration-300
         "
       >
-        {/* MOBILE MENU */}
-
-        <HeaderIconButton
-          onClick={onMobileMenuOpen}
-          label="Open dashboard menu"
-          className="lg:hidden"
-        >
-          <Menu
-            size={21}
-            strokeWidth={1.9}
-          />
-        </HeaderIconButton>
-
-        {/* PAGE TITLE */}
-
-        <motion.div
-          initial={
-            reducedMotion
-              ? false
-              : {
-                  opacity: 0,
-                  y: 10,
-                }
-          }
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          transition={{
-            duration:
-              reducedMotion
-                ? 0
-                : 0.45,
-
-            ease: EASE,
-          }}
-          className="
-            min-w-0
-            flex-1
-          "
-        >
-          <h3
-            className="
-              truncate
-
-              text-[18px]
-              font-semibold
-              leading-tight
-              tracking-[-0.035em]
-
-              text-[var(--qd-text-primary)]
-
-              sm:text-[21px]
-              lg:text-[22px]
-            "
-          >
-            {currentPage.title}
-          </h3>
-
-          <p
-            className="
-              mt-1
-              hidden
-              truncate
-
-              text-[12px]
-              leading-5
-              text-[var(--qd-text-secondary)]
-
-              sm:block
-              lg:text-[13px]
-            "
-          >
-            {currentPage.description}
-          </p>
-        </motion.div>
-
-        {/* ===============================================
-            RIGHT ACTIONS
-        =============================================== */}
+        {/* =============================================
+            MAIN HEADER
+        ============================================= */}
 
         <div
           className="
             flex
-            shrink-0
+            min-h-[82px]
             items-center
-            gap-2
+            gap-2.5
+            px-4
 
-            sm:gap-2.5
+            sm:gap-3
+            sm:px-6
+            lg:px-8
           "
         >
-          {/* CREATE CV BUTTON */}
-<motion.div
-  whileHover={
-    reducedMotion
-      ? undefined
-      : { y: -2 }
-  }
-  whileTap={
-    reducedMotion
-      ? undefined
-      : { scale: 0.98 }
-  }
-  className="hidden sm:block"
->
-  <Link
-    href="/cv-builder"
-    className="
-      inline-flex
-      min-h-[44px]
-      items-center
-      justify-center
-      gap-2
-      rounded-xl
-      bg-[var(--qd-primary)]
-      px-4
-      text-[13px]
-      font-semibold
-      transition-all
-      duration-200
-      hover:bg-[var(--qd-primary-hover)]
-      focus-visible:outline-2
-      focus-visible:outline-offset-2
-      focus-visible:outline-[var(--qd-accent)]
-    "
-    style={{
-      color: theme === "dark" ? "#061747" : "#FFFFFF",
-    }}
-  >
-    <Plus
-      size={18}
-      strokeWidth={2}
-      style={{
-        color: theme === "dark" ? "#061747" : "#FFFFFF",
-      }}
-    />
+          {/* MOBILE MENU */}
 
-    <span
-      style={{
-        color: theme === "dark" ? "#061747" : "#FFFFFF",
-      }}
-    >
-      Create CV
-    </span>
-  </Link>
-</motion.div>
-
-          {/* LIGHT / DARK TOGGLE */}
-
-          <DashboardThemeToggle
-            theme={theme}
-            onThemeToggle={
-              onThemeToggle
-            }
-            themeReady={themeReady}
-          />
-
-          {/* ===========================================
-              NOTIFICATIONS
-          =========================================== */}
-
-          <div
-            ref={notificationMenuRef}
-            className="
-              shrink-0
-              sm:relative
-            "
+          <HeaderIconButton
+            onClick={onMobileMenuOpen}
+            label="Open dashboard menu"
+            className="lg:hidden"
           >
-            <HeaderIconButton
-              onClick={
-                toggleNotifications
-              }
-              label="Open recent activity notifications"
-              expanded={
-                isNotificationsOpen
-              }
-            >
-              <Bell
-                size={20}
-                strokeWidth={1.85}
-              />
+            <Menu
+              size={21}
+              strokeWidth={1.9}
+            />
+          </HeaderIconButton>
 
-              {notifications.length > 0 && (
-                <span
-                  className="
-                    absolute
-                    right-1
-                    top-1
+          {/* PAGE TITLE */}
 
-                    flex
-                    h-4
-                    min-w-4
-                    items-center
-                    justify-center
-
-                    rounded-full
-
-                    bg-[#ef4444]
-                    px-1
-
-                    text-[9px]
-                    font-bold
-                    text-white
-                  "
-                >
-                  {notifications.length > 9
-                    ? "9+"
-                    : notifications.length}
-                </span>
-              )}
-            </HeaderIconButton>
-
-            {/* ANIMATED NOTIFICATION PANEL */}
-
-            <AnimatePresence>
-              {isNotificationsOpen && (
-                <motion.div
-                  key="notification-panel"
-                  initial={
-                    reducedMotion
-                      ? false
-                      : {
-                          opacity: 0,
-                          y: -8,
-                          scale: 0.98,
-                        }
-                  }
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                  }}
-                  exit={{
+          <motion.div
+            initial={
+              reducedMotion
+                ? false
+                : {
                     opacity: 0,
-                    y: -6,
-                    scale: 0.98,
-                  }}
-                  transition={{
-                    duration:
-                      reducedMotion
-                        ? 0
-                        : 0.22,
-                    ease: EASE,
-                  }}
-                  className="
-                    absolute
-                    left-4
-                    right-4
-                    top-[76px]
+                    y: 10,
+                  }
+            }
+            animate={{
+              opacity: 1,
+              y: 0,
+            }}
+            transition={{
+              duration: reducedMotion
+                ? 0
+                : 0.45,
+              ease: EASE,
+            }}
+            className="min-w-0 flex-1"
+          >
+            <h3
+              className="
+                truncate
 
-                    z-50
-                    overflow-hidden
+                text-[18px]
+                font-semibold
+                leading-tight
+                tracking-[-0.035em]
 
-                    rounded-[18px]
+                text-[var(--qd-text-primary)]
 
-                    border
-                    border-[var(--qd-border)]
+                sm:text-[21px]
+                lg:text-[22px]
+              "
+            >
+              {currentPage.title}
+            </h3>
 
-                    bg-[var(--qd-surface)]
+            <p
+              className="
+                mt-1
+                hidden
+                truncate
 
-                    shadow-[0_20px_60px_rgba(7,24,63,0.15)]
+                text-[12px]
+                leading-5
+                text-[var(--qd-text-secondary)]
 
-                    sm:left-auto
-                    sm:right-0
-                    sm:top-[calc(100%+14px)]
-                    sm:w-[390px]
-                  "
-                >
-                  {/* PANEL HEADER */}
-
-                  <div
-                    className="
-                      flex
-                      items-center
-                      justify-between
-                      gap-3
-
-                      border-b
-                      border-[var(--qd-border)]
-
-                      px-5
-                      py-4
-                    "
-                  >
-                    <div>
-                      <h2
-                        className="
-                          text-[14px]
-                          font-semibold
-                          text-[var(--qd-text-primary)]
-                        "
-                      >
-                        Notifications
-                      </h2>
-
-                      <p
-                        className="
-                          mt-1
-                          text-[11px]
-                          text-[var(--qd-text-secondary)]
-                        "
-                      >
-                        Your recent CV and download activity
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      aria-label="Refresh notifications"
-                      disabled={
-                        activityLoading ||
-                        !accountKey
-                      }
-                      onClick={() =>
-                        setReloadKey(
-                          (value) =>
-                            value + 1
-                        )
-                      }
-                      className="
-                        flex
-                        h-9
-                        w-9
-                        shrink-0
-                        items-center
-                        justify-center
-                        rounded-lg
-
-                        text-[var(--qd-text-muted)]
-
-                        transition-colors
-
-                        hover:bg-[var(--qd-background-soft)]
-                        hover:text-[var(--qd-text-primary)]
-
-                        disabled:opacity-40
-                      "
-                    >
-                      <RefreshCw
-                        size={17}
-                        className={
-                          activityLoading
-                            ? "animate-spin"
-                            : ""
-                        }
-                      />
-                    </button>
-                  </div>
-
-                  {/* NOTIFICATION LIST */}
-
-                  <div
-                    className="
-                      max-h-[min(60vh,480px)]
-                      overflow-y-auto
-
-                      [scrollbar-width:thin]
-                      [scrollbar-color:var(--qd-border-strong)_transparent]
-                    "
-                  >
-                    {activityLoading ? (
-                      <div
-                        role="status"
-                        className="
-                          flex
-                          items-center
-                          justify-center
-                          gap-2
-
-                          px-6
-                          py-12
-
-                          text-[13px]
-                          text-[var(--qd-text-secondary)]
-                        "
-                      >
-                        <Loader2
-                          size={18}
-                          className="animate-spin"
-                        />
-
-                        Loading activity...
-                      </div>
-                    ) : !accountKey ? (
-                      <div className="px-6 py-10 text-center">
-                        <p className="text-[13px] text-[var(--qd-text-secondary)]">
-                          Please log in to view your activity.
-                        </p>
-
-                        <Link
-                          href="/login"
-                          className="
-                            mt-3
-                            inline-block
-                            text-[13px]
-                            font-semibold
-                            text-[var(--qd-primary)]
-                          "
-                        >
-                          Log in
-                        </Link>
-                      </div>
-                    ) : activityError ? (
-                      <div
-                        role="alert"
-                        className="px-6 py-9 text-center"
-                      >
-                        <p className="text-[13px] text-red-500">
-                          {activityError}
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setReloadKey(
-                              (value) =>
-                                value + 1
-                            )
-                          }
-                          className="
-                            mt-3
-                            text-[13px]
-                            font-semibold
-                            text-[var(--qd-primary)]
-                          "
-                        >
-                          Try again
-                        </button>
-                      </div>
-                    ) : notifications.length > 0 ? (
-                      visibleNotifications.map(
-                        (notification) => {
-                          const Icon =
-                            notification.icon;
-
-                          return (
-                            <Link
-                              key={
-                                notification.id
-                              }
-                              href={
-                                notification.href
-                              }
-                              onClick={() =>
-                                setIsNotificationsOpen(
-                                  false
-                                )
-                              }
-                              className="
-                                group
-                                flex
-                                w-full
-                                gap-3
-
-                                border-b
-                                border-[var(--qd-border)]
-
-                                px-5
-                                py-4
-
-                                text-left
-
-                                transition-colors
-                                duration-200
-
-                                last:border-b-0
-
-                                hover:bg-[var(--qd-background-soft)]
-                              "
-                            >
-                              <div
-                                className={`
-                                  mt-0.5
-                                  flex
-                                  h-10
-                                  w-10
-                                  shrink-0
-                                  items-center
-                                  justify-center
-                                  rounded-xl
-
-                                  ${notification.iconClass}
-                                `}
-                              >
-                                <Icon
-                                  size={18}
-                                  strokeWidth={1.8}
-                                />
-                              </div>
-
-                              <div className="min-w-0 flex-1">
-                                <p
-                                  className="
-                                    text-[13px]
-                                    font-semibold
-                                    text-[var(--qd-text-primary)]
-                                  "
-                                >
-                                  {notification.title}
-                                </p>
-
-                                <p
-                                  className="
-                                    mt-1
-                                    text-[12px]
-                                    leading-[1.65]
-                                    text-[var(--qd-text-secondary)]
-                                  "
-                                >
-                                  {notification.message}
-                                </p>
-
-                                <p
-                                  className="
-                                    mt-2
-                                    truncate
-                                    text-[11px]
-                                    font-medium
-                                    text-[var(--qd-text-secondary)]
-                                  "
-                                >
-                                  {notification.documentName}
-                                </p>
-
-                                <time
-                                  dateTime={new Date(
-                                    notification.timestamp
-                                  ).toISOString()}
-                                  className="
-                                    mt-2
-                                    block
-                                    text-[10px]
-                                    text-[var(--qd-text-muted)]
-                                  "
-                                >
-                                  {formatActivityTime(
-                                    notification.timestamp
-                                  )}
-                                </time>
-                              </div>
-                            </Link>
-                          );
-                        }
-                      )
-                    ) : (
-                      <div className="px-6 py-12 text-center">
-                        <div
-                          className="
-                            mx-auto
-                            flex
-                            h-12
-                            w-12
-                            items-center
-                            justify-center
-
-                            rounded-2xl
-
-                            bg-[var(--qd-background-muted)]
-                            text-[var(--qd-text-primary)]
-                          "
-                        >
-                          <Bell size={21} />
-                        </div>
-
-                        <p
-                          className="
-                            mt-4
-                            text-[13px]
-                            font-semibold
-                            text-[var(--qd-text-primary)]
-                          "
-                        >
-                          No recent activity
-                        </p>
-
-                        <p
-                          className="
-                            mx-auto
-                            mt-1.5
-                            max-w-[250px]
-                            text-[12px]
-                            leading-[1.7]
-                            text-[var(--qd-text-secondary)]
-                          "
-                        >
-                          Your CV creations, updates, and downloads will appear here.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* VIEW ALL */}
-
-                  {!activityLoading &&
-                    !activityError &&
-                    notifications.length > 6 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setShowAll(
-                            (value) => !value
-                          )
-                        }
-                        className="
-                          flex
-                          min-h-[44px]
-                          w-full
-                          items-center
-                          justify-center
-
-                          border-t
-                          border-[var(--qd-border)]
-
-                          text-[12px]
-                          font-semibold
-                          text-[var(--qd-text-primary)]
-
-                          transition-colors
-
-                          hover:bg-[var(--qd-background-soft)]
-                        "
-                      >
-                        {showAll
-                          ? "Show Less"
-                          : "View All Activity"}
-                      </button>
-                    )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+                sm:block
+                lg:text-[13px]
+              "
+            >
+              {currentPage.description}
+            </p>
+          </motion.div>
 
           {/* ===========================================
-              PROFILE MENU
+              HEADER ACTIONS
           =========================================== */}
 
           <div
-            ref={profileMenuRef}
             className="
+              flex
               shrink-0
-              sm:relative
+              items-center
+              gap-2
+              sm:gap-2.5
             "
           >
-            <motion.button
-              type="button"
-              onClick={() => {
-                setIsProfileOpen(
-                  (value) => !value
-                );
+            {/* DESKTOP CREATE CV BUTTON */}
 
-                setIsNotificationsOpen(
-                  false
-                );
-              }}
-              aria-label="Open account menu"
-              aria-expanded={isProfileOpen}
+            <motion.div
               whileHover={
                 reducedMotion
                   ? undefined
-                  : { y: -1 }
+                  : { y: -2 }
               }
               whileTap={
                 reducedMotion
                   ? undefined
                   : { scale: 0.98 }
               }
-              className="
-                flex
-                min-h-[44px]
-                items-center
-                gap-2.5
-
-                rounded-xl
-                border
-                border-[var(--qd-border)]
-
-                bg-[var(--qd-surface)]
-
-                p-1
-                pr-1
-
-                transition-colors
-                duration-200
-
-                hover:border-[var(--qd-border-strong)]
-                hover:bg-[var(--qd-background-soft)]
-
-                md:pr-3
-              "
+              className="hidden sm:block"
             >
-              <UserAvatar user={user} />
-
-              <div
+              <Link
+                href="/cv-builder"
                 className="
-                  hidden
-                  min-w-0
-                  text-left
-                  md:block
+                  inline-flex
+                  min-h-[44px]
+                  items-center
+                  justify-center
+                  gap-2
+
+                  rounded-xl
+                  bg-[var(--qd-primary)]
+                  px-4
+
+                  text-[13px]
+                  font-semibold
+
+                  transition-all
+                  duration-200
+
+                  hover:bg-[var(--qd-primary-hover)]
+
+                  focus-visible:outline-2
+                  focus-visible:outline-offset-2
+                  focus-visible:outline-[var(--qd-accent)]
                 "
-              >
-                <p
-                  className="
-                    max-w-32
-                    truncate
-                    text-[12px]
-                    font-semibold
-                    text-[var(--qd-text-primary)]
-                  "
-                >
-                  {user.name}
-                </p>
-
-                <p
-                  className="
-                    mt-0.5
-                    max-w-32
-                    truncate
-                    text-[10px]
-                    text-[var(--qd-text-muted)]
-                  "
-                >
-                  {user.email}
-                </p>
-              </div>
-
-              <motion.span
-                animate={{
-                  rotate: isProfileOpen
-                    ? 180
-                    : 0,
+                style={{
+                  color: buttonTextColor,
                 }}
-                transition={{
-                  duration:
-                    reducedMotion
-                      ? 0
-                      : 0.2,
-                }}
-                className="
-                  hidden
-                  text-[var(--qd-text-muted)]
-                  md:block
-                "
               >
-                <ChevronDown size={16} />
-              </motion.span>
-            </motion.button>
-
-            {/* ANIMATED PROFILE DROPDOWN */}
-
-            <AnimatePresence>
-              {isProfileOpen && (
-                <motion.div
-                  key="profile-dropdown"
-                  initial={
-                    reducedMotion
-                      ? false
-                      : {
-                          opacity: 0,
-                          y: -8,
-                          scale: 0.97,
-                        }
-                  }
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
+                <Plus
+                  size={18}
+                  strokeWidth={2}
+                  style={{
+                    color: buttonTextColor,
                   }}
-                  exit={{
-                    opacity: 0,
-                    y: -6,
-                    scale: 0.97,
+                />
+
+                <span
+                  style={{
+                    color: buttonTextColor,
                   }}
-                  transition={{
-                    duration:
-                      reducedMotion
-                        ? 0
-                        : 0.22,
-
-                    ease: EASE,
-                  }}
-                  className="
-                    absolute
-                    right-4
-                    top-[76px]
-
-                    z-50
-                    w-[280px]
-                    max-w-[calc(100vw-32px)]
-
-                    overflow-hidden
-
-                    rounded-[18px]
-
-                    border
-                    border-[var(--qd-border)]
-
-                    bg-[var(--qd-surface)]
-
-                    shadow-[0_20px_60px_rgba(7,24,63,0.15)]
-
-                    sm:right-0
-                    sm:top-[calc(100%+14px)]
-                  "
                 >
-                  {/* ACCOUNT INFO */}
+                  Create CV
+                </span>
+              </Link>
+            </motion.div>
 
-                  <div
+            {/* THEME TOGGLE */}
+
+            <DashboardThemeToggle
+              theme={theme}
+              onThemeToggle={onThemeToggle}
+              themeReady={themeReady}
+            />
+
+            {/* =========================================
+                NOTIFICATIONS
+            ========================================= */}
+
+            <div
+              ref={notificationMenuRef}
+              className="shrink-0 sm:relative"
+            >
+              <HeaderIconButton
+                onClick={toggleNotifications}
+                label="Open recent activity notifications"
+                expanded={isNotificationsOpen}
+              >
+                <Bell
+                  size={20}
+                  strokeWidth={1.85}
+                />
+
+                {notifications.length > 0 && (
+                  <span
                     className="
-                      border-b
-                      border-[var(--qd-border)]
+                      absolute
+                      right-1
+                      top-1
 
-                      px-4
-                      py-4
+                      flex
+                      h-4
+                      min-w-4
+                      items-center
+                      justify-center
+
+                      rounded-full
+                      bg-[#ef4444]
+                      px-1
+
+                      text-[9px]
+                      font-bold
+                      text-white
                     "
                   >
-                    <div className="flex items-center gap-3">
-                      <UserAvatar
-                        user={user}
-                        large
-                      />
+                    {notifications.length > 9
+                      ? "9+"
+                      : notifications.length}
+                  </span>
+                )}
+              </HeaderIconButton>
 
-                      <div className="min-w-0">
-                        <p
-                          title={user.name}
+              {/* NOTIFICATION DROPDOWN */}
+
+              <AnimatePresence>
+                {isNotificationsOpen && (
+                  <motion.div
+                    key="notification-panel"
+                    initial={
+                      reducedMotion
+                        ? false
+                        : {
+                            opacity: 0,
+                            y: -8,
+                            scale: 0.98,
+                          }
+                    }
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      scale: 1,
+                    }}
+                    exit={{
+                      opacity: 0,
+                      y: -6,
+                      scale: 0.98,
+                    }}
+                    transition={{
+                      duration: reducedMotion
+                        ? 0
+                        : 0.22,
+                      ease: EASE,
+                    }}
+                    className="
+                      absolute
+                      left-4
+                      right-4
+                      top-[76px]
+                      z-50
+
+                      overflow-hidden
+                      rounded-[18px]
+
+                      border
+                      border-[var(--qd-border)]
+
+                      bg-[var(--qd-surface)]
+
+                      shadow-[0_20px_60px_rgba(7,24,63,0.15)]
+
+                      sm:left-auto
+                      sm:right-0
+                      sm:top-[calc(100%+14px)]
+                      sm:w-[390px]
+                    "
+                  >
+                    {/* NOTIFICATION HEADER */}
+
+                    <div
+                      className="
+                        flex
+                        items-center
+                        justify-between
+                        gap-3
+
+                        border-b
+                        border-[var(--qd-border)]
+
+                        px-5
+                        py-4
+                      "
+                    >
+                      <div>
+                        <h2
                           className="
-                            truncate
-                            text-[13px]
+                            text-[14px]
                             font-semibold
                             text-[var(--qd-text-primary)]
                           "
                         >
-                          {user.name}
-                        </p>
+                          Notifications
+                        </h2>
 
                         <p
-                          title={user.email}
                           className="
                             mt-1
-                            truncate
                             text-[11px]
-                            text-[var(--qd-text-muted)]
+                            text-[var(--qd-text-secondary)]
                           "
                         >
-                          {user.email}
+                          Your recent CV and download activity
                         </p>
                       </div>
-                    </div>
-                  </div>
 
-                  {/* PROFILE ACTIONS */}
-
-                  {status === "authenticated" ? (
-                    <>
-                      <div className="p-2">
-                        <ProfileMenuLink
-                          href="/dashboard/settings"
-                          icon={UserRound}
-                          label="My Profile"
-                          onClick={() =>
-                            setIsProfileOpen(
-                              false
-                            )
-                          }
-                        />
-
-                        <ProfileMenuLink
-                          href="/dashboard/settings"
-                          icon={Settings}
-                          label="Account Settings"
-                          onClick={() =>
-                            setIsProfileOpen(
-                              false
-                            )
-                          }
-                        />
-                      </div>
-
-                      {/* LOGOUT */}
-
-                      <div
+                      <button
+                        type="button"
+                        aria-label="Refresh notifications"
+                        disabled={
+                          activityLoading ||
+                          !accountKey
+                        }
+                        onClick={() =>
+                          setReloadKey(
+                            (value) => value + 1
+                          )
+                        }
                         className="
-                          border-t
-                          border-[var(--qd-border)]
-                          p-2
+                          flex
+                          h-9
+                          w-9
+                          shrink-0
+                          items-center
+                          justify-center
+
+                          rounded-lg
+
+                          text-[var(--qd-text-muted)]
+
+                          transition-colors
+
+                          hover:bg-[var(--qd-background-soft)]
+                          hover:text-[var(--qd-text-primary)]
+
+                          disabled:opacity-40
                         "
                       >
-                        {logoutError && (
+                        <RefreshCw
+                          size={17}
+                          className={
+                            activityLoading
+                              ? "animate-spin"
+                              : ""
+                          }
+                        />
+                      </button>
+                    </div>
+
+                    {/* NOTIFICATION CONTENT */}
+
+                    <div
+                      className="
+                        max-h-[min(60vh,480px)]
+                        overflow-y-auto
+                        overscroll-contain
+
+                        [scrollbar-width:thin]
+                        [scrollbar-color:var(--qd-border-strong)_transparent]
+                      "
+                    >
+                      {activityLoading ? (
+                        <div
+                          role="status"
+                          className="
+                            flex
+                            items-center
+                            justify-center
+                            gap-2
+
+                            px-6
+                            py-12
+
+                            text-[13px]
+                            text-[var(--qd-text-secondary)]
+                          "
+                        >
+                          <Loader2
+                            size={18}
+                            className="animate-spin"
+                          />
+
+                          Loading activity...
+                        </div>
+                      ) : !accountKey ? (
+                        <div className="px-6 py-10 text-center">
                           <p
-                            role="alert"
                             className="
-                              px-3
-                              py-2
-                              text-[12px]
-                              text-red-500
+                              text-[13px]
+                              text-[var(--qd-text-secondary)]
                             "
                           >
-                            {logoutError}
+                            Please log in to view your activity.
                           </p>
-                        )}
 
+                          <Link
+                            href="/login"
+                            className="
+                              mt-3
+                              inline-block
+                              text-[13px]
+                              font-semibold
+                              text-[var(--qd-primary)]
+                            "
+                          >
+                            Log in
+                          </Link>
+                        </div>
+                      ) : activityError ? (
+                        <div
+                          role="alert"
+                          className="px-6 py-9 text-center"
+                        >
+                          <p className="text-[13px] text-red-500">
+                            {activityError}
+                          </p>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReloadKey(
+                                (value) =>
+                                  value + 1
+                              )
+                            }
+                            className="
+                              mt-3
+                              text-[13px]
+                              font-semibold
+                              text-[var(--qd-primary)]
+                            "
+                          >
+                            Try again
+                          </button>
+                        </div>
+                      ) : notifications.length > 0 ? (
+                        visibleNotifications.map(
+                          (notification) => {
+                            const Icon =
+                              notification.icon;
+
+                            return (
+                              <Link
+                                key={notification.id}
+                                href={notification.href}
+                                onClick={() =>
+                                  setIsNotificationsOpen(
+                                    false
+                                  )
+                                }
+                                className="
+                                  group
+                                  flex
+                                  w-full
+                                  gap-3
+
+                                  border-b
+                                  border-[var(--qd-border)]
+
+                                  px-5
+                                  py-4
+                                  text-left
+
+                                  transition-colors
+                                  duration-200
+
+                                  last:border-b-0
+
+                                  hover:bg-[var(--qd-background-soft)]
+                                "
+                              >
+                                <div
+                                  className={`
+                                    mt-0.5
+                                    flex
+                                    h-10
+                                    w-10
+                                    shrink-0
+                                    items-center
+                                    justify-center
+                                    rounded-xl
+
+                                    ${notification.iconClass}
+                                  `}
+                                >
+                                  <Icon
+                                    size={18}
+                                    strokeWidth={1.8}
+                                  />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    className="
+                                      text-[13px]
+                                      font-semibold
+                                      text-[var(--qd-text-primary)]
+                                    "
+                                  >
+                                    {notification.title}
+                                  </p>
+
+                                  <p
+                                    className="
+                                      mt-1
+                                      text-[12px]
+                                      leading-[1.65]
+                                      text-[var(--qd-text-secondary)]
+                                    "
+                                  >
+                                    {notification.message}
+                                  </p>
+
+                                  <p
+                                    className="
+                                      mt-2
+                                      truncate
+                                      text-[11px]
+                                      font-medium
+                                      text-[var(--qd-text-secondary)]
+                                    "
+                                  >
+                                    {notification.documentName}
+                                  </p>
+
+                                  <time
+                                    dateTime={new Date(
+                                      notification.timestamp
+                                    ).toISOString()}
+                                    className="
+                                      mt-2
+                                      block
+                                      text-[10px]
+                                      text-[var(--qd-text-muted)]
+                                    "
+                                  >
+                                    {formatActivityTime(
+                                      notification.timestamp
+                                    )}
+                                  </time>
+                                </div>
+                              </Link>
+                            );
+                          }
+                        )
+                      ) : (
+                        <div className="px-6 py-12 text-center">
+                          <div
+                            className="
+                              mx-auto
+                              flex
+                              h-12
+                              w-12
+                              items-center
+                              justify-center
+
+                              rounded-2xl
+
+                              bg-[var(--qd-background-muted)]
+                              text-[var(--qd-text-primary)]
+                            "
+                          >
+                            <Bell size={21} />
+                          </div>
+
+                          <p
+                            className="
+                              mt-4
+                              text-[13px]
+                              font-semibold
+                              text-[var(--qd-text-primary)]
+                            "
+                          >
+                            No recent activity
+                          </p>
+
+                          <p
+                            className="
+                              mx-auto
+                              mt-1.5
+                              max-w-[250px]
+
+                              text-[12px]
+                              leading-[1.7]
+                              text-[var(--qd-text-secondary)]
+                            "
+                          >
+                            Your CV creations, updates, and
+                            downloads will appear here.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* VIEW ALL NOTIFICATIONS */}
+
+                    {!activityLoading &&
+                      !activityError &&
+                      notifications.length > 6 && (
                         <button
                           type="button"
-                          onClick={
-                            handleLogout
-                          }
-                          disabled={
-                            loggingOut
+                          onClick={() =>
+                            setShowAll(
+                              (value) => !value
+                            )
                           }
                           className="
                             flex
                             min-h-[44px]
                             w-full
                             items-center
-                            gap-3
+                            justify-center
 
-                            rounded-xl
-                            px-3
+                            border-t
+                            border-[var(--qd-border)]
 
-                            text-[13px]
-                            font-medium
-                            text-red-500
+                            text-[12px]
+                            font-semibold
+                            text-[var(--qd-text-primary)]
 
                             transition-colors
 
-                            hover:bg-red-500/10
-
-                            disabled:opacity-50
+                            hover:bg-[var(--qd-background-soft)]
                           "
                         >
-                          {loggingOut ? (
-                            <Loader2
-                              size={18}
-                              className="animate-spin"
-                            />
-                          ) : (
-                            <LogOut
-                              size={18}
-                              strokeWidth={1.8}
-                            />
-                          )}
-
-                          {loggingOut
-                            ? "Logging out..."
-                            : "Logout"}
+                          {showAll
+                            ? "Show Less"
+                            : "View All Activity"}
                         </button>
-                      </div>
-                    </>
-                  ) : (
+                      )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* =========================================
+                PROFILE MENU
+            ========================================= */}
+
+            <div
+              ref={profileMenuRef}
+              className="shrink-0 sm:relative"
+            >
+              <motion.button
+                type="button"
+                onClick={() => {
+                  setIsProfileOpen(
+                    (value) => !value
+                  );
+
+                  setIsNotificationsOpen(false);
+                }}
+                aria-label="Open account menu"
+                aria-expanded={isProfileOpen}
+                whileHover={
+                  reducedMotion
+                    ? undefined
+                    : { y: -1 }
+                }
+                whileTap={
+                  reducedMotion
+                    ? undefined
+                    : { scale: 0.98 }
+                }
+                className="
+                  flex
+                  min-h-[44px]
+                  items-center
+                  gap-2.5
+
+                  rounded-xl
+
+                  border
+                  border-[var(--qd-border)]
+
+                  bg-[var(--qd-surface)]
+
+                  p-1
+                  pr-1
+
+                  transition-colors
+                  duration-200
+
+                  hover:border-[var(--qd-border-strong)]
+                  hover:bg-[var(--qd-background-soft)]
+
+                  md:pr-3
+                "
+              >
+                <UserAvatar user={user} />
+
+                {/* DESKTOP USER DETAILS */}
+
+                <div
+                  className="
+                    hidden
+                    min-w-0
+                    text-left
+                    md:block
+                  "
+                >
+                  <p
+                    className="
+                      max-w-32
+                      truncate
+
+                      text-[12px]
+                      font-semibold
+                      text-[var(--qd-text-primary)]
+                    "
+                  >
+                    {user.name}
+                  </p>
+
+                  <p
+                    className="
+                      mt-0.5
+                      max-w-32
+                      truncate
+
+                      text-[10px]
+                      text-[var(--qd-text-muted)]
+                    "
+                  >
+                    {user.email}
+                  </p>
+                </div>
+
+                <motion.span
+                  animate={{
+                    rotate: isProfileOpen
+                      ? 180
+                      : 0,
+                  }}
+                  transition={{
+                    duration: reducedMotion
+                      ? 0
+                      : 0.2,
+                  }}
+                  className="
+                    hidden
+                    text-[var(--qd-text-muted)]
+                    md:block
+                  "
+                >
+                  <ChevronDown size={16} />
+                </motion.span>
+              </motion.button>
+
+              {/* PROFILE DROPDOWN */}
+
+              <AnimatePresence>
+                {isProfileOpen && (
+                  <motion.div
+                    key="profile-dropdown"
+                    initial={
+                      reducedMotion
+                        ? false
+                        : {
+                            opacity: 0,
+                            y: -8,
+                            scale: 0.97,
+                          }
+                    }
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      scale: 1,
+                    }}
+                    exit={{
+                      opacity: 0,
+                      y: -6,
+                      scale: 0.97,
+                    }}
+                    transition={{
+                      duration: reducedMotion
+                        ? 0
+                        : 0.22,
+                      ease: EASE,
+                    }}
+                    className="
+                      absolute
+                      right-4
+                      top-[76px]
+                      z-50
+
+                      w-[280px]
+                      max-w-[calc(100vw-32px)]
+
+                      overflow-hidden
+                      rounded-[18px]
+
+                      border
+                      border-[var(--qd-border)]
+
+                      bg-[var(--qd-surface)]
+
+                      shadow-[0_20px_60px_rgba(7,24,63,0.15)]
+
+                      sm:right-0
+                      sm:top-[calc(100%+14px)]
+                    "
+                  >
+                    {/* PROFILE INFORMATION */}
+
                     <div
                       className="
-                        p-4
-                        text-[13px]
-                        text-[var(--qd-text-secondary)]
+                        border-b
+                        border-[var(--qd-border)]
+                        px-4
+                        py-4
                       "
                     >
-                      {status === "loading" ? (
-                        "Loading account..."
-                      ) : (
-                        <Link
-                          href="/login"
+                      <div className="flex items-center gap-3">
+                        <UserAvatar
+                          user={user}
+                          large
+                        />
+
+                        <div className="min-w-0">
+                          <p
+                            title={user.name}
+                            className="
+                              truncate
+                              text-[13px]
+                              font-semibold
+                              text-[var(--qd-text-primary)]
+                            "
+                          >
+                            {user.name}
+                          </p>
+
+                          <p
+                            title={user.email}
+                            className="
+                              mt-1
+                              truncate
+                              text-[11px]
+                              text-[var(--qd-text-muted)]
+                            "
+                          >
+                            {user.email}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* PROFILE ACTIONS */}
+
+                    {status === "authenticated" ? (
+                      <>
+                        <div className="p-2">
+                          <ProfileMenuLink
+                            href="/dashboard/settings"
+                            icon={UserRound}
+                            label="My Profile"
+                            onClick={() =>
+                              setIsProfileOpen(false)
+                            }
+                          />
+
+                          <ProfileMenuLink
+                            href="/dashboard/settings"
+                            icon={Settings}
+                            label="Account Settings"
+                            onClick={() =>
+                              setIsProfileOpen(false)
+                            }
+                          />
+                        </div>
+
+                        {/* LOGOUT BUTTON */}
+
+                        <div
                           className="
-                            font-semibold
-                            text-[var(--qd-primary)]
+                            border-t
+                            border-[var(--qd-border)]
+                            p-2
                           "
                         >
-                          Log in
-                        </Link>
-                      )}
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                          {logoutError && (
+                            <p
+                              role="alert"
+                              className="
+                                px-3
+                                py-2
+                                text-[12px]
+                                text-red-500
+                              "
+                            >
+                              {logoutError}
+                            </p>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={handleLogout}
+                            disabled={loggingOut}
+                            className="
+                              flex
+                              min-h-[44px]
+                              w-full
+                              items-center
+                              gap-3
+
+                              rounded-xl
+                              px-3
+
+                              text-[13px]
+                              font-medium
+                              text-red-500
+
+                              transition-colors
+
+                              hover:bg-red-500/10
+
+                              disabled:cursor-not-allowed
+                              disabled:opacity-50
+                            "
+                          >
+                            {loggingOut ? (
+                              <Loader2
+                                size={18}
+                                className="animate-spin"
+                              />
+                            ) : (
+                              <LogOut
+                                size={18}
+                                strokeWidth={1.8}
+                              />
+                            )}
+
+                            {loggingOut
+                              ? "Logging out..."
+                              : "Logout"}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div
+                        className="
+                          p-4
+                          text-[13px]
+                          text-[var(--qd-text-secondary)]
+                        "
+                      >
+                        {status === "loading" ? (
+                          "Loading account..."
+                        ) : (
+                          <Link
+                            href="/login"
+                            className="
+                              font-semibold
+                              text-[var(--qd-primary)]
+                            "
+                          >
+                            Log in
+                          </Link>
+                        )}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* ===============================================
-          MOBILE CREATE CV BUTTON
+          MOBILE FIXED BOTTOM CREATE CV BUTTON
       =============================================== */}
 
       <div
         className="
+          fixed
+          inset-x-0
+          bottom-0
+          z-20
+
+          w-full
+          sm:hidden
+
           border-t
           border-[var(--qd-border)]
 
-          px-4
-          py-3
+          bg-[var(--qd-surface)]
 
-          sm:hidden
+          px-4
+          pt-3
+          pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]
+
+          shadow-[0_-4px_20px_rgba(0,0,0,0.05)]
+
+          transition-colors
+          duration-300
         "
       >
-       <Link
-  href="/cv-builder"
-  className="
-    flex
-    min-h-[44px]
-    w-full
-    items-center
-    justify-center
-    gap-2
-    rounded-xl
-    bg-[var(--qd-primary)]
-    px-4
+        <Link
+          href="/cv-builder"
+          className="
+            flex
+            min-h-[46px]
+            w-full
+            items-center
+            justify-center
+            gap-2
 
-    text-[13px]
-    font-semibold
+            rounded-xl
 
-    !text-white
-    [.q-dashboard[data-theme=dark]_&]:!text-[#061747]
+            bg-[var(--qd-primary)]
+            px-4
 
-    transition-all
-    duration-200
+            text-[14px]
+            font-semibold
 
-    hover:bg-[var(--qd-primary-hover)]
+            transition-all
+            duration-200
 
-    focus-visible:outline-2
-    focus-visible:outline-offset-2
-    focus-visible:outline-[var(--qd-accent)]
-  "
->
-  <Plus
-    size={18}
-    strokeWidth={2}
-    className="text-inherit"
-  />
+            hover:bg-[var(--qd-primary-hover)]
 
-  Create New CV
-</Link>
+            active:scale-[0.98]
+
+            focus-visible:outline-2
+            focus-visible:outline-offset-2
+            focus-visible:outline-[var(--qd-accent)]
+          "
+          style={{
+            color: buttonTextColor,
+          }}
+        >
+          <Plus
+            size={19}
+            strokeWidth={2}
+            style={{
+              color: buttonTextColor,
+            }}
+          />
+
+          <span
+            style={{
+              color: buttonTextColor,
+            }}
+          >
+            Create New CV
+          </span>
+        </Link>
       </div>
-    </motion.header>
-    </motion.div>
+    </>
   );
 }

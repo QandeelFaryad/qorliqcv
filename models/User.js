@@ -186,6 +186,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    deletedInvoiceIds: {
+  type: [String],
+  default: [],
+  select: false,
+},
 
     stripeSubscriptionId: {
       type: String,

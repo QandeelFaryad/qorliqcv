@@ -18,7 +18,6 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-
 import {
   AlertCircle,
   AlertTriangle,
@@ -34,7 +33,9 @@ import {
   ReceiptText,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   X,
+  XCircle
 } from "lucide-react";
 
 // ============================================
@@ -812,29 +813,46 @@ function Modal({
 // ERROR NOTIFICATION
 // ============================================
 
+// ============================================
+// ERROR NOTIFICATION
+// ============================================
+
 function ErrorToast({
   message,
   onClose,
 }) {
   const root = usePortalRoot();
 
-  const reducedMotion =
-    useReducedMotion();
+  const reducedMotion = useReducedMotion();
 
-  if (!root) return null;
+  const closeRef = useRef(onClose);
+
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      closeRef.current?.();
+    }, 3500);
+
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  if (!root || !message) return null;
 
   return createPortal(
     <div
       className="
         pointer-events-none
         fixed
-        inset-x-3
-        top-3
-        z-[250]
+        inset-x-4
+        top-[calc(16px+env(safe-area-inset-top,0px))]
+        z-[99999]
+
         flex
         justify-center
-        sm:inset-x-6
-        sm:top-5
+
+        sm:inset-x-8
+        sm:top-6
         sm:justify-end
       "
     >
@@ -845,77 +863,121 @@ function ErrorToast({
             ? false
             : {
                 opacity: 0,
-                y: -30,
+                y: -50,
+                scale: 0.96,
               }
         }
         animate={{
           opacity: 1,
           y: 0,
+          scale: 1,
         }}
         exit={{
           opacity: 0,
-          y: -20,
+          y: -40,
+          scale: 0.96,
         }}
         transition={{
-          duration: reducedMotion
-            ? 0
-            : 0.3,
-          ease: EASE,
+          duration: reducedMotion ? 0 : 0.35,
+          ease: [0.22, 1, 0.36, 1],
         }}
         className="
           pointer-events-auto
+          relative
+
+          flex
           w-full
-          max-w-[420px]
-          rounded-[14px]
+          max-w-[360px]
+          items-start
+          gap-3
+
+          overflow-hidden
+          rounded-2xl
+
           border
-          border-[var(--qd-border)]
-          bg-[var(--qd-surface)]
-          p-4
-          shadow-xl
+          border-red-200
+
+          bg-red-50
+          text-red-700
+
+          px-4
+          py-4
+
+          shadow-[0_12px_40px_rgba(0,0,0,0.12)]
+
+          sm:max-w-[390px]
+
+          [.q-dashboard[data-theme=dark]_&]:border-red-500/25
+          [.q-dashboard[data-theme=dark]_&]:bg-[#321b22]
+          [.q-dashboard[data-theme=dark]_&]:text-red-300
         "
       >
-        <div className="flex items-start gap-3">
-          <span
-            className="
-              flex
-              h-10
-              w-10
-              shrink-0
-              items-center
-              justify-center
-              rounded-xl
-              bg-red-500/10
-              text-red-500
-            "
-          >
-            <AlertCircle size={20} />
-          </span>
+        {/* ERROR ICON */}
 
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold">
-              Something went wrong
-            </h3>
+        <AlertCircle
+          size={20}
+          strokeWidth={2}
+          className="mt-0.5 shrink-0"
+        />
 
-            <p
-              className="
-                mt-1
-                text-xs
-                leading-5
-                text-[var(--qd-text-secondary)]
-              "
-            >
-              {message}
-            </p>
-          </div>
+        {/* ERROR MESSAGE */}
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Dismiss error"
-          >
-            <X size={17} />
-          </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-bold">
+            Something went wrong
+          </p>
+
+          <p className="mt-0.5 text-[13px] leading-relaxed">
+            {message}
+          </p>
         </div>
+
+        {/* CLOSE BUTTON */}
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close notification"
+          className="
+            flex
+            h-7
+            w-7
+            shrink-0
+            items-center
+            justify-center
+
+            rounded-lg
+
+            transition-colors
+            duration-200
+
+            hover:bg-red-500/10
+          "
+        >
+          <X size={17} strokeWidth={2} />
+        </button>
+
+        {/* PROGRESS BAR */}
+
+        {!reducedMotion && (
+          <motion.div
+            initial={{ scaleX: 1 }}
+            animate={{ scaleX: 0 }}
+            transition={{
+              duration: 3.5,
+              ease: "linear",
+            }}
+            className="
+              absolute
+              bottom-0
+              left-0
+              h-[3px]
+              w-full
+              origin-left
+              bg-red-500
+            "
+          />
+        )}
       </motion.div>
     </div>,
     root
@@ -997,6 +1059,23 @@ function InvoiceHistory() {
     useState("");
 
   const active = useRef(null);
+  // ==========================================
+// INVOICE DELETE STATES
+// ==========================================
+
+const [deleteInvoice, setDeleteInvoice] =
+  useState(null);
+
+const [deletingId, setDeletingId] =
+  useState("");
+
+const [deleteError, setDeleteError] =
+  useState("");
+
+const [deleteSuccess, setDeleteSuccess] =
+  useState("");
+
+const deleteLock = useRef(false);
 
   // ==========================================
   // LOAD INVOICES
@@ -1093,6 +1172,101 @@ function InvoiceHistory() {
       active.current?.abort();
     };
   }, [load]);
+  // ==========================================
+// DELETE INVOICE
+// ==========================================
+
+const handleDeleteInvoice = async () => {
+  if (
+    !deleteInvoice?.id ||
+    deleteLock.current ||
+    loading
+  ) {
+    return;
+  }
+
+  const invoiceId = deleteInvoice.id;
+
+  deleteLock.current = true;
+
+  setDeletingId(invoiceId);
+  setDeleteError("");
+  setDeleteSuccess("");
+
+  try {
+     
+    const response = await fetch(
+      "/api/user/invoices?id=" +
+        encodeURIComponent(invoiceId),
+      {
+        method: "DELETE",
+        credentials: "same-origin",
+        cache: "no-store",
+      }
+    );
+
+    const data = await response
+      .json()
+      .catch(() => null);
+
+    if (!response.ok || !data?.success) {
+      throw new Error(
+        data?.error ||
+          "Unable to remove invoice."
+      );
+    }
+
+    // Remove invoice from frontend
+
+    setRows((previous) =>
+      previous.filter(
+        (invoice) => invoice.id !== invoiceId
+      )
+    );
+
+    setDeleteInvoice(null);
+
+    setDeleteSuccess(
+      "Invoice removed successfully."
+    );
+  } catch (error) {
+    setDeleteError(
+      error.message ||
+        "Unable to remove invoice. Please try again."
+    );
+  } finally {
+    deleteLock.current = false;
+
+    setDeletingId("");
+  }
+};
+
+// ==========================================
+// AUTO HIDE SUCCESS MESSAGE
+// ==========================================
+
+useEffect(() => {
+  if (!deleteSuccess) return;
+
+  const timer = setTimeout(() => {
+    setDeleteSuccess("");
+  }, 3500);
+
+  return () => clearTimeout(timer);
+}, [deleteSuccess]);
+// ==========================================
+// AUTO HIDE ERROR NOTIFICATION
+// ==========================================
+
+useEffect(() => {
+  if (!deleteError) return;
+
+  const timer = setTimeout(() => {
+    setDeleteError("");
+  }, 4700);
+
+  return () => clearTimeout(timer);
+}, [deleteError]);
 
   return (
     <section
@@ -1133,7 +1307,7 @@ function InvoiceHistory() {
         <button
           type="button"
           className={secondary}
-          disabled={loading}
+      disabled={loading || Boolean(deletingId)}
           onClick={() => load()}
         >
           <RefreshCw
@@ -1387,37 +1561,118 @@ function InvoiceHistory() {
 
               {/* DOWNLOAD BUTTON */}
 
-              {invoice.action ? (
-                <a
-                  href={
-                    "/api/user/invoices?id=" +
-                    encodeURIComponent(
-                      invoice.id
-                    )
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={secondary}
-                  aria-label={
-                    invoice.action +
-                    " " +
-                    invoice.number
-                  }
-                >
-                  <Download size={16} />
+         {/* ==========================================
+    DOWNLOAD AND DELETE ACTIONS
+========================================== */}
 
-                  {invoice.action}
-                </a>
-              ) : (
-                <span
-                  className="
-                    text-sm
-                    text-[var(--qd-text-muted)]
-                  "
-                >
-                  PDF unavailable
-                </span>
-              )}
+<div
+  className="
+    flex
+    shrink-0
+    items-center
+    gap-2
+  "
+>
+  {/* DOWNLOAD BUTTON */}
+
+  {invoice.action ? (
+    <a
+      href={
+        "/api/user/invoices?id=" +
+        encodeURIComponent(invoice.id)
+      }
+      target="_blank"
+      rel="noopener noreferrer"
+      className={secondary}
+      aria-label={
+        invoice.action +
+        " " +
+        invoice.number
+      }
+    >
+      <Download
+        size={16}
+        strokeWidth={1.8}
+      />
+
+      {invoice.action}
+    </a>
+  ) : (
+    <span
+      className="
+        text-xs
+        text-[var(--qd-text-muted)]
+      "
+    >
+      PDF unavailable
+    </span>
+  )}
+
+  {/* DELETE BUTTON */}
+
+  <button
+    type="button"
+    disabled={loading || Boolean(deletingId)}
+    onClick={() => {
+      setDeleteError("");
+      setDeleteSuccess("");
+      setDeleteInvoice(invoice);
+    }}
+    title="Remove invoice"
+    aria-label={`Remove invoice ${invoice.number}`}
+    className="
+      group
+      inline-flex
+      h-11
+      w-11
+      shrink-0
+      items-center
+      justify-center
+
+      rounded-xl
+
+      border
+      border-red-500/20
+
+      bg-red-500/[0.06]
+      text-red-600
+
+      transition-all
+      duration-200
+
+      hover:border-red-500/40
+      hover:bg-red-500/10
+
+      active:scale-95
+
+      disabled:cursor-not-allowed
+      disabled:opacity-50
+
+      [.q-dashboard[data-theme=dark]_&]:text-red-400
+
+      focus-visible:outline-2
+      focus-visible:outline-offset-2
+      focus-visible:outline-red-500
+    "
+  >
+    {deletingId === invoice.id ? (
+      <LoaderCircle
+        size={18}
+        className="animate-spin"
+      />
+    ) : (
+      <Trash2
+        size={18}
+        strokeWidth={1.8}
+        className="
+          transition-transform
+          duration-200
+          group-hover:scale-110
+        "
+      />
+    )}
+  </button>
+</div>
             </div>
           </div>
         ))}
@@ -1455,6 +1710,646 @@ function InvoiceHistory() {
           </button>
         </div>
       )}
+      {/* ==========================================
+    DELETE SUCCESS MESSAGE
+========================================== */}
+
+{/* ==========================================
+    DELETE SUCCESS NOTIFICATION
+========================================== */}
+
+<AnimatePresence>
+  {deleteSuccess && (
+    <div
+      className="
+        pointer-events-none
+        fixed
+        inset-x-4
+        top-[calc(16px+env(safe-area-inset-top,0px))]
+        z-[99999]
+
+        flex
+        justify-center
+
+        sm:inset-x-8
+        sm:top-6
+        sm:justify-end
+      "
+    >
+      <motion.div
+        key="invoice-delete-success"
+        role="status"
+        aria-live="polite"
+        initial={{
+          opacity: 0,
+          y: -55,
+          scale: 0.96,
+        }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          scale: 1,
+        }}
+        exit={{
+          opacity: 0,
+          y: -40,
+          scale: 0.96,
+        }}
+        transition={{
+          duration: 0.35,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        className="
+          pointer-events-auto
+          relative
+
+          flex
+          w-full
+          max-w-[350px]
+          items-center
+          gap-3
+
+          overflow-hidden
+          rounded-[16px]
+
+          border
+          border-emerald-500/20
+
+          bg-[var(--qd-surface)]
+
+          px-4
+          py-3.5
+
+          shadow-[0_12px_40px_rgba(7,24,63,0.15)]
+
+          sm:max-w-[370px]
+          sm:px-5
+          sm:py-4
+        "
+      >
+        {/* SUCCESS ICON */}
+
+        <div
+          className="
+            flex
+            h-10
+            w-10
+            shrink-0
+            items-center
+            justify-center
+
+            rounded-xl
+
+            bg-emerald-500/10
+            text-emerald-600
+
+            [.q-dashboard[data-theme=dark]_&]:text-emerald-400
+          "
+        >
+          <CheckCircle2
+            size={22}
+            strokeWidth={1.9}
+          />
+        </div>
+
+        {/* MESSAGE */}
+
+        <div className="min-w-0 flex-1">
+          <p
+            className="
+              text-[14px]
+              font-semibold
+              tracking-[-0.015em]
+              text-[var(--qd-text-primary)]
+
+              sm:text-[15px]
+            "
+          >
+            Success
+          </p>
+
+          <p
+            className="
+              mt-0.5
+              text-[12px]
+              leading-[1.5]
+              text-[var(--qd-text-secondary)]
+
+              sm:text-[13px]
+            "
+          >
+            {deleteSuccess}
+          </p>
+        </div>
+
+        {/* CLOSE BUTTON */}
+
+        <button
+          type="button"
+          aria-label="Close notification"
+          onClick={() => setDeleteSuccess("")}
+          className="
+            flex
+            h-8
+            w-8
+            shrink-0
+            items-center
+            justify-center
+
+            rounded-lg
+
+            text-[var(--qd-text-muted)]
+
+            transition-colors
+            duration-200
+
+            hover:bg-[var(--qd-background-soft)]
+            hover:text-[var(--qd-text-primary)]
+          "
+        >
+          <X size={17} strokeWidth={1.8} />
+        </button>
+
+        {/* AUTO DISMISS PROGRESS BAR */}
+
+        <motion.div
+          initial={{ scaleX: 1 }}
+          animate={{ scaleX: 0 }}
+          transition={{
+            duration: 3.5,
+            ease: "linear",
+          }}
+          className="
+            absolute
+            bottom-0
+            left-0
+
+            h-[3px]
+            w-full
+
+            origin-left
+
+            bg-emerald-500
+          "
+        />
+      </motion.div>
+    </div>
+  )}
+</AnimatePresence>
+{/* DELETE ERROR NOTIFICATION */}
+{/* DELETE ERROR NOTIFICATION */}
+
+{/* ==========================================
+    DELETE ERROR NOTIFICATION
+========================================== */}
+
+<AnimatePresence>
+  {deleteError && (
+    <motion.div
+      key="invoice-delete-error"
+      role="alert"
+      aria-atomic="true"
+      initial={{
+        opacity: 0,
+        y: -16,
+      }}
+      animate={{
+        opacity: 1,
+        y: 0,
+      }}
+      exit={{
+        opacity: 0,
+        y: -16,
+      }}
+      transition={{
+        duration: 0.3,
+        ease: "easeOut",
+      }}
+      className="
+        pointer-events-none
+        fixed inset-x-0 top-3
+        z-[100000]
+        flex justify-center px-3
+        sm:top-5 sm:justify-end sm:px-6
+      "
+    >
+      <div
+        className="
+          qorliq-notice-enter
+          pointer-events-auto
+          flex w-full max-w-[410px]
+          items-start gap-3
+          rounded-2xl border
+          px-4 py-3.5
+          shadow-[0_20px_55px_rgba(15,23,42,0.18)]
+          transition-all duration-300 ease-out
+          motion-reduce:transition-none
+          border-red-200 bg-red-50 text-red-900
+        "
+        style={{
+          backgroundColor: "#fef2f2",
+          borderColor: "#fecaca",
+          color: "#7f1d1d",
+        }}
+      >
+        {/* NOTIFICATION ICON */}
+
+        <XCircle
+          size={21}
+          className="mt-0.5 shrink-0 text-red-600"
+          style={{ color: "#dc2626" }}
+        />
+
+        {/* NOTIFICATION CONTENT */}
+
+        <div className="min-w-0 flex-1">
+          <p
+            className="text-[13px] font-bold"
+            style={{
+              fontSize: "13px",
+              fontWeight: 700,
+              color: "#7f1d1d",
+            }}
+          >
+            Something went wrong
+          </p>
+
+          <p
+            className="mt-0.5 text-[13px] leading-relaxed"
+            style={{
+              fontSize: "13px",
+              fontWeight: 400,
+              lineHeight: 1.625,
+              color: "#7f1d1d",
+            }}
+          >
+            {deleteError}
+          </p>
+        </div>
+
+        {/* DISMISS BUTTON */}
+
+        <button
+          type="button"
+          aria-label="Dismiss notification"
+          onClick={() => setDeleteError("")}
+          className="
+            flex h-7 w-7 shrink-0
+            cursor-pointer items-center justify-center
+            rounded-lg
+            transition-colors
+            hover:bg-black/5
+            focus-visible:outline-2
+            focus-visible:outline-current
+          "
+        >
+          <X
+            size={16}
+            style={{ color: "#7f1d1d" }}
+          />
+        </button>
+      </div>
+    </motion.div>
+  )}
+</AnimatePresence>
+
+{/* ==========================================
+    DELETE INVOICE CONFIRMATION
+========================================== */}
+
+<AnimatePresence>
+  {deleteInvoice && (
+    <Modal
+      key="delete-invoice"
+  title={
+  <span className="block text-[17px] sm:text-[19px] font-semibold leading-tight tracking-[-0.02em]">
+    Remove invoice?
+  </span>
+}
+      description="This invoice will be removed from your billing history."
+      icon={Trash2}
+      danger
+      busy={Boolean(deletingId)}
+      onClose={() => {
+        if (deleteLock.current) return;
+
+        setDeleteInvoice(null);
+        setDeleteError("");
+      }}
+    >
+      <div className="p-5 sm:p-6">
+        {/* INVOICE INFORMATION */}
+
+        <div
+          className="
+            rounded-2xl
+
+            border
+            border-[var(--qd-border)]
+
+            bg-[var(--qd-background-soft)]
+
+            p-4
+          "
+        >
+          {/* PACKAGE NAME */}
+
+          <div
+            className="
+              flex
+              items-center
+              justify-between
+              gap-4
+            "
+          >
+            <span
+              className="
+                shrink-0
+                text-[12px]
+                text-[var(--qd-text-secondary)]
+              "
+            >
+              Package
+            </span>
+
+            <span
+              className="
+                min-w-0
+                break-words
+                text-right
+
+                text-[13px]
+                font-semibold
+
+                text-[var(--qd-text-primary)]
+              "
+            >
+              {deleteInvoice.item}
+            </span>
+          </div>
+
+          {/* INVOICE NUMBER */}
+
+          <div
+            className="
+              mt-4
+              flex
+              items-center
+              justify-between
+              gap-4
+            "
+          >
+            <span
+              className="
+                shrink-0
+                text-[12px]
+                text-[var(--qd-text-secondary)]
+              "
+            >
+              Invoice number
+            </span>
+
+            <span
+              className="
+                min-w-0
+                break-all
+                text-right
+
+                text-[12px]
+                font-medium
+
+                text-[var(--qd-text-primary)]
+              "
+            >
+              {deleteInvoice.number}
+            </span>
+          </div>
+
+          {/* PAYMENT DATE */}
+
+          <div
+            className="
+              mt-4
+              flex
+              items-center
+              justify-between
+              gap-4
+            "
+          >
+            <span
+              className="
+                text-[12px]
+                text-[var(--qd-text-secondary)]
+              "
+            >
+              Payment date
+            </span>
+
+            <span
+              className="
+                text-[12px]
+                font-medium
+                text-[var(--qd-text-primary)]
+              "
+            >
+              {formatDate(
+                deleteInvoice.paid * 1000
+              )}
+            </span>
+          </div>
+
+          {/* AMOUNT */}
+
+          <div
+            className="
+              mt-4
+              flex
+              items-center
+              justify-between
+
+              border-t
+              border-[var(--qd-border)]
+
+              pt-4
+            "
+          >
+            <span
+              className="
+                text-[13px]
+                font-medium
+                text-[var(--qd-text-secondary)]
+              "
+            >
+              Amount paid
+            </span>
+
+            <span
+              className="
+                text-[16px]
+                font-semibold
+                tabular-nums
+
+                text-[var(--qd-text-primary)]
+              "
+            >
+              {deleteInvoice.amount}
+            </span>
+          </div>
+        </div>
+
+        {/* WARNING MESSAGE */}
+
+        <div
+          className="
+            mt-4
+
+            flex
+            items-start
+            gap-3
+
+            rounded-xl
+
+            border
+            border-red-500/15
+
+            bg-red-500/[0.06]
+
+            p-4
+          "
+        >
+          <AlertTriangle
+            size={18}
+            className="
+              mt-0.5
+              shrink-0
+              text-red-500
+            "
+          />
+
+          <p
+            className="
+              text-[12px]
+              leading-[1.7]
+
+              text-[var(--qd-text-secondary)]
+            "
+          >
+            You will no longer be able to view
+            or download this invoice from your
+            dashboard. Your payment, subscription
+            and download access will remain
+            unchanged.
+          </p>
+        </div>
+
+        {/* ERROR MESSAGE */}
+
+        {deleteError && (
+          <div
+            role="alert"
+            className="
+              mt-4
+
+              rounded-xl
+              bg-red-500/10
+
+              px-4
+              py-3
+
+              text-[12px]
+              font-medium
+              text-red-500
+            "
+          >
+            {deleteError}
+          </div>
+        )}
+
+        {/* ACTION BUTTONS */}
+
+        <div
+          className="
+            mt-6
+            grid
+            grid-cols-2
+            gap-3
+          "
+        >
+          {/* CANCEL */}
+
+          <button
+            type="button"
+            disabled={Boolean(deletingId)}
+            onClick={() => {
+              setDeleteInvoice(null);
+              setDeleteError("");
+            }}
+            className={secondary}
+          >
+            Cancel
+          </button>
+
+          {/* CONFIRM DELETE */}
+
+          <button
+            type="button"
+            onClick={handleDeleteInvoice}
+            disabled={
+              Boolean(deletingId) || loading
+            }
+            className="
+              inline-flex
+              min-h-[46px]
+              w-full
+              items-center
+              justify-center
+              gap-2
+
+              rounded-xl
+
+              bg-red-600
+              px-3
+
+              text-[13px]
+              font-semibold
+              !text-white
+
+              transition-all
+              duration-200
+
+              hover:bg-red-700
+
+              active:scale-[0.98]
+
+              disabled:cursor-not-allowed
+              disabled:opacity-60
+            "
+          >
+            {deletingId ? (
+              <>
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin"
+                />
+
+                Removing...
+              </>
+            ) : (
+              <>
+                <Trash2
+                  size={17}
+                  strokeWidth={1.8}
+                />
+
+                Remove
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )}
+</AnimatePresence>
     </section>
   );
 }

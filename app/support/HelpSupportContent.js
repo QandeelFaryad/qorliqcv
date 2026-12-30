@@ -39,9 +39,19 @@ function FAQRow({ faq, index, expanded, onToggle, reduced }) {
           onClick={onToggle}
           aria-expanded={expanded}
           aria-controls={`help-answer-${index}`}
-          className="group flex min-h-[70px] w-full cursor-pointer items-center justify-between gap-5 py-5 text-left text-[14px] font-semibold leading-6 text-text-primary transition-colors hover:text-[#078C88] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:hover:text-accent sm:text-[15px]"
+          className="group flex min-h-[70px] w-full cursor-pointer items-center justify-between gap-5 py-5 text-left font-semibold text-text-primary transition-colors hover:text-[#078C88] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:hover:text-accent"
         >
-          <span>{faq.question}</span>
+          <span
+            style={{
+              fontSize: "clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem)",
+              lineHeight: 1.6,
+              letterSpacing: "0.005em",
+              wordSpacing: "0.03em",
+              fontWeight: 600,
+            }}
+          >
+            {faq.question}
+          </span>
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${expanded ? "border-accent/30 bg-accent/10 text-[#078C88] dark:text-accent" : "border-border text-text-muted group-hover:border-accent/30"}`}>
             <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
           </span>
@@ -58,7 +68,7 @@ function FAQRow({ faq, index, expanded, onToggle, reduced }) {
             transition={{ duration: reduced ? 0 : 0.3, ease: EASE }}
             className="overflow-hidden"
           >
-            <p className="max-w-[760px] pb-6 pr-7 text-[13px] leading-[1.9] text-text-secondary sm:text-[14px]">{faq.answer}</p>
+            <p className="max-w-[760px] pb-6 pr-7 text-[15px] leading-[1.8] text-text-secondary sm:text-[16px]">{faq.answer}</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -90,7 +100,8 @@ export default function HelpSupportContent() {
           </motion.div>
         <motion.h1
   {...entrance(0.06)}
-  className="mt-5 text-[clamp(2.8rem,5.3vw,5.2rem)] font-bold leading-[1.08] tracking-[-0.065em] text-text-primary"
+  style={{ fontSize: "clamp(2.375rem, 1.7rem + 3vw, 3.75rem)", lineHeight: 1.12 }}
+  className="mt-5 text-balance font-bold tracking-[-0.045em] text-text-primary"
 >
   We're here to help
   <span className="text-[#089D98] dark:text-accent">.</span>
@@ -109,7 +120,7 @@ export default function HelpSupportContent() {
         <motion.section {...reveal} aria-labelledby="faq-heading" className="mt-16 sm:mt-20">
           <div className="mb-6 sm:mb-7">
             <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#078C88] dark:text-accent"><CircleHelp size={15} aria-hidden="true" /> Common questions</p>
-            <h2 id="faq-heading" className="mt-3 text-[clamp(1.7rem,3.5vw,2.4rem)] font-semibold leading-tight tracking-[-0.055em]">Frequently asked questions</h2>
+            <h2 id="faq-heading"  style={{ fontSize: "clamp(2.125rem, 1.75rem + 1.6vw, 3rem)", lineHeight: 1.18 }} className="mt-3 font-semibold tracking-[-0.03em]">Frequently asked questions</h2>
             <p className="mt-2 text-[14px] leading-7 text-text-secondary">Find a quick answer before getting in touch.</p>
           </div>
           <div className="rounded-[22px] border border-border bg-surface px-5 sm:px-8">
@@ -128,7 +139,7 @@ export default function HelpSupportContent() {
 
         <motion.section {...reveal} aria-labelledby="still-help-heading" className="mt-7 flex flex-col items-start justify-between gap-5 rounded-[22px] border border-border bg-background-soft px-5 py-6 sm:flex-row sm:items-center sm:px-7 sm:py-7">
           <div>
-            <h2 id="still-help-heading" className="text-[19px] font-semibold tracking-[-0.045em]">Still need assistance?</h2>
+            <h2 id="still-help-heading"  style={{ fontSize: "clamp(2.125rem, 1.75rem + 1.6vw, 3rem)", lineHeight: 1.18 }}>Still need assistance?</h2>
             <p className="mt-1 text-[13px] leading-7 text-text-secondary">Send our team a short message and include the relevant details.</p>
           </div>
           <a href="mailto:support@qorliqcv.com?subject=Support%20enquiry%20%E2%80%94%20QORLIQ%20CV" className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#07183F] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#102B66] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-accent dark:text-[#07183F] sm:w-auto">

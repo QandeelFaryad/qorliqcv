@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
+
 
 import {
-  ArrowRight,
+
   BriefcaseBusiness,
   Building2,
   Check,
@@ -20,6 +20,7 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
+import CreateCoverLetterButton from "@/components/cover-letter/CreateCoverLetterButton";
 
 /* =========================================================
    QORLIQ CV — COVER LETTER FEATURES
@@ -115,7 +116,6 @@ const FEATURES = [
    - No heavy borders
    - Subtle bottom fade
 ========================================================= */
-
 function IllustrationFrame({ children }) {
   return (
     <div
@@ -125,12 +125,12 @@ function IllustrationFrame({ children }) {
         aspect-square
         w-full
         overflow-hidden
-        rounded-[24px]
-        bg-[#EAF9F8]
-        dark:bg-[#102F3D]
+        rounded-[18px]
+        bg-[#EFF9F9]
+        dark:bg-[#102630]
       "
     >
-      {/* BACKGROUND DEPTH */}
+      {/* Soft background */}
 
       <div
         aria-hidden="true"
@@ -139,13 +139,13 @@ function IllustrationFrame({ children }) {
           absolute
           inset-0
           -z-10
-          bg-[radial-gradient(ellipse_at_50%_80%,rgba(22,212,207,0.09),transparent_70%)]
+          bg-[radial-gradient(ellipse_at_50%_85%,rgba(0,213,223,0.07),transparent_75%)]
         "
       />
 
       {children}
 
-      {/* SOFT LOWER FADE */}
+      {/* Bottom fade */}
 
       <div
         aria-hidden="true"
@@ -155,13 +155,13 @@ function IllustrationFrame({ children }) {
           inset-x-0
           bottom-0
           z-20
-          h-[23%]
+          h-[18%]
           bg-gradient-to-t
-          from-[#EAF9F8]
-          via-[#EAF9F8]/65
+          from-[#EFF9F9]
+          via-[#EFF9F9]/60
           to-transparent
-          dark:from-[#102F3D]
-          dark:via-[#102F3D]/65
+          dark:from-[#102630]
+          dark:via-[#102630]/60
         "
       />
     </div>
@@ -1199,7 +1199,7 @@ function FeatureCard({ feature, index }) {
           ? false
           : {
               opacity: 0,
-              y: 18,
+              y: 30,
             }
       }
       whileInView={{
@@ -1211,79 +1211,108 @@ function FeatureCard({ feature, index }) {
         amount: 0.15,
       }}
       transition={{
-        duration: reduceMotion ? 0 : 0.55,
-
-        delay: reduceMotion
-          ? 0
-          : index * 0.07,
-
+        duration: 0.7,
+        delay: reduceMotion ? 0 : index * 0.1,
         ease: EASE,
       }}
       className="
         group
-        flex
+        grid
         min-w-0
-        flex-col
+        grid-rows-[auto_auto_1fr]
+        gap-y-0
+        sm:row-span-3
+        sm:grid-rows-subgrid
       "
     >
-      {/* ILLUSTRATION */}
+      {/* =====================================
+          FEATURE ILLUSTRATION
+      ===================================== */}
 
       <div
+        aria-hidden="true"
         className="
+          relative
+          w-full
           overflow-hidden
-          rounded-[24px]
+          rounded-[18px]
           transition-transform
-          duration-300
-          group-hover:-translate-y-1
-          motion-reduce:transform-none
+          duration-500
+          ease-out
+          motion-safe:group-hover:-translate-y-1
         "
       >
         <Illustration />
       </div>
 
-      {/* FEATURE INFORMATION */}
+      {/* =====================================
+          FEATURE TITLE
+      ===================================== */}
 
-      <div
+      <div className="pt-5 sm:pt-6">
+        {/* Animated accent line */}
+
+        <motion.div
+          initial={
+            reduceMotion
+              ? false
+              : {
+                  scaleX: 0,
+                }
+          }
+          whileInView={{
+            scaleX: 1,
+          }}
+          viewport={{
+            once: true,
+          }}
+          transition={{
+            duration: 0.6,
+            delay: reduceMotion
+              ? 0
+              : 0.2 + index * 0.1,
+            ease: EASE,
+          }}
+          style={{
+            transformOrigin: "left center",
+          }}
+          className="
+            mb-4
+            h-[3px]
+            w-8
+            bg-accent
+          "
+        />
+
+ <h3
+  style={{
+    fontSize: "clamp(17px, 1.45vw, 20px)",
+    lineHeight: 1.35,
+  }}
+  className="text-left font-semibold tracking-[-0.035em] text-text-primary"
+>
+  {feature.title}
+</h3>
+      </div>
+
+      {/* =====================================
+          FEATURE DESCRIPTION
+      ===================================== */}
+
+      <p
         className="
-          flex
-          flex-1
-          flex-col
-          px-1
-          pt-6
-          text-center
+          mt-3
+          max-w-[350px]
+          text-left
+          text-[14px]
+          leading-[1.8]
+          tracking-[-0.01em]
+          text-text-secondary
+          sm:text-[15px]
         "
       >
-        {/* TITLE */}
-
-        <h3
-          className="
-            text-[17px]
-            font-semibold
-            leading-[1.4]
-            tracking-[-0.035em]
-            text-text-primary
-            sm:text-[18px]
-          "
-        >
-          {feature.title}
-        </h3>
-
-        {/* DESCRIPTION */}
-
-        <p
-          className="
-            mx-auto
-            mt-3
-            max-w-[340px]
-            text-[13px]
-            leading-[1.85]
-            text-text-secondary
-            sm:text-[14px]
-          "
-        >
-          {feature.description}
-        </p>
-      </div>
+        {feature.description}
+      </p>
     </motion.article>
   );
 }
@@ -1301,7 +1330,6 @@ function FeatureCard({ feature, index }) {
    - text-text-primary
    - text-accent
 ========================================================= */
-
 export default function CoverLetterFeatures() {
   const reduceMotion = useReducedMotion();
 
@@ -1314,13 +1342,10 @@ export default function CoverLetterFeatures() {
         w-full
         overflow-hidden
         bg-background
-        px-5
         py-20
         font-sans
-        sm:px-8
         sm:py-24
-        lg:px-12
-        lg:py-28
+        lg:py-32
       "
     >
       <div
@@ -1328,137 +1353,305 @@ export default function CoverLetterFeatures() {
           mx-auto
           w-full
           max-w-[1440px]
+          px-5
+          sm:px-8
+          lg:px-12
+          xl:px-16
         "
       >
         {/* =========================================
-            SECTION HEADER
-        ========================================= */}
-
-        <motion.div
-          initial={
-            reduceMotion
-              ? false
-              : {
-                  opacity: 0,
-                  y: 18,
-                }
-          }
-          whileInView={{
-            opacity: 1,
-            y: 0,
-          }}
-          viewport={{
-            once: true,
-            amount: 0.25,
-          }}
-          transition={{
-            duration: reduceMotion ? 0 : 0.55,
-            ease: EASE,
-          }}
-          className="
-            mx-auto
-            max-w-[950px]
-            text-center
-          "
-        >
-          {/* SMALL LABEL */}
-
-          <span
-            className="
-              inline-flex
-              items-center
-              gap-2
-              rounded-full
-              border
-              border-accent/20
-              bg-accent/10
-              px-4
-              py-2
-              text-[11px]
-              font-semibold
-              uppercase
-              tracking-[0.12em]
-              text-text-primary
-            "
-          >
-            <Sparkles
-              size={14}
-              className="text-accent"
-              aria-hidden="true"
-            />
-
-            Everything You Need
-          </span>
-
-          {/* MAIN HEADING */}
-
-          <h2
-            id="cover-letter-features-title"
-            className="
-              mx-auto
-              mt-6
-              max-w-[900px]
-              text-[clamp(30px,4.5vw,49px)]
-              font-semibold
-              leading-[1.15]
-              tracking-[-0.055em]
-              text-text-primary
-            "
-          >
-            Everything you need to create{" "}
-            <span className="text-accent">
-              a standout cover letter.
-            </span>
-          </h2>
-
-          {/* DESCRIPTION */}
-
-          <p
-            className="
-              mx-auto
-              mt-5
-              max-w-[650px]
-              text-[14px]
-              leading-[1.9]
-              text-text-secondary
-              sm:text-[15px]
-            "
-          >
-            Discover the tools designed to make
-            professional cover letter writing
-            simpler, clearer and more personal.
-          </p>
-        </motion.div>
-
-        {/* =========================================
-            FOUR ILLUSTRATION CARDS
+            SECTION INTRODUCTION
         ========================================= */}
 
         <div
           className="
-            mt-14
             grid
             grid-cols-1
-            items-start
+            items-end
+            gap-6
+            sm:gap-8
+            lg:grid-cols-[1.3fr_0.7fr]
+            lg:gap-14
+            xl:gap-20
+          "
+        >
+          {/* =====================================
+              LEFT SIDE
+          ===================================== */}
+
+          <div className="min-w-0">
+            {/* Section label */}
+
+            <motion.div
+              initial={
+                reduceMotion
+                  ? false
+                  : {
+                      opacity: 0,
+                      y: 15,
+                    }
+              }
+              whileInView={{
+                opacity: 1,
+                y: 0,
+              }}
+              viewport={{
+                once: true,
+              }}
+              transition={{
+                duration: 0.6,
+                ease: EASE,
+              }}
+              className="
+                mb-6
+                flex
+                items-center
+                gap-3
+                sm:mb-8
+              "
+            >
+              <span
+                className="
+                  font-mono
+                  text-[10px]
+                  font-medium
+                  uppercase
+                  tracking-[0.18em]
+                  text-text-muted
+                "
+              >
+                Everything You Need
+              </span>
+
+              <span
+                aria-hidden="true"
+                className="
+                  h-px
+                  w-9
+                  bg-accent
+                "
+              />
+            </motion.div>
+
+            {/* =================================
+                MAIN HEADING
+            ================================= */}
+
+            <h2
+              id="cover-letter-features-title"
+              style={{
+                fontSize:
+                  "clamp(2.25rem, 1.675rem + 2.36vw, 3.6875rem)",
+                lineHeight: 1.1,
+              }}
+              className="
+                mt-4
+                max-w-[800px]
+                font-semibold
+                tracking-[-0.055em]
+                text-text-primary
+              "
+            >
+              {/* First line */}
+
+              <motion.span
+                initial={
+                  reduceMotion
+                    ? false
+                    : {
+                        opacity: 0,
+                        y: 30,
+                      }
+                }
+                whileInView={{
+                  opacity: 1,
+                  y: 0,
+                }}
+                viewport={{
+                  once: true,
+                }}
+                transition={{
+                  duration: 0.8,
+                  ease: EASE,
+                }}
+                className="block"
+              >
+                Everything you need to create{" "}
+              </motion.span>
+
+              {/* Editorial second line */}
+
+              <motion.span
+                initial={
+                  reduceMotion
+                    ? false
+                    : {
+                        opacity: 0,
+                        y: 30,
+                      }
+                }
+                whileInView={{
+                  opacity: 1,
+                  y: 0,
+                }}
+                viewport={{
+                  once: true,
+                }}
+                transition={{
+                  duration: 0.8,
+                  delay: 0.12,
+                  ease: EASE,
+                }}
+                className="
+                  relative
+                  inline-block
+                  max-w-full
+                "
+              >
+                <span
+                  className="
+                    relative
+                    z-10
+                    font-editorial
+                    font-normal
+                    italic
+                    tracking-[-0.045em]
+                  "
+                >
+                  a standout cover letter.
+                </span>
+
+                {/* Animated cyan underline */}
+
+                <motion.span
+                  aria-hidden="true"
+                  initial={
+                    reduceMotion
+                      ? false
+                      : {
+                          scaleX: 0,
+                        }
+                  }
+                  whileInView={{
+                    scaleX: 1,
+                  }}
+                  viewport={{
+                    once: true,
+                  }}
+                  transition={{
+                    duration: 0.85,
+                    delay: 0.3,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  style={{
+                    transformOrigin: "left center",
+                  }}
+                  className="
+                    absolute
+                    bottom-[0.07em]
+                    left-0
+                    z-0
+                    h-[0.22em]
+                    w-full
+                    bg-accent
+                  "
+                />
+              </motion.span>
+            </h2>
+          </div>
+
+          {/* =====================================
+              RIGHT SIDE DESCRIPTION
+          ===================================== */}
+
+          <motion.div
+            initial={
+              reduceMotion
+                ? false
+                : {
+                    opacity: 0,
+                    y: 25,
+                  }
+            }
+            whileInView={{
+              opacity: 1,
+              y: 0,
+            }}
+            viewport={{
+              once: true,
+              amount: 0.3,
+            }}
+            transition={{
+              duration: 0.8,
+              delay: 0.2,
+              ease: EASE,
+            }}
+            className="
+              max-w-[420px]
+              lg:ml-auto
+              lg:pb-2
+            "
+          >
+            <p
+              className="
+                text-[15px]
+                leading-[1.85]
+                tracking-[-0.01em]
+                text-text-secondary
+                sm:text-[16px]
+                lg:text-[17px]
+              "
+            >
+              Discover the tools designed to make
+              professional cover letter writing
+              simpler, clearer and more personal.
+            </p>
+          </motion.div>
+        </div>
+
+        {/* =========================================
+            FOUR FEATURE CARDS
+        ========================================= */}
+
+        <div
+          className="
+            mt-12
+            grid
+            grid-cols-1
             gap-x-6
             gap-y-12
             sm:mt-16
             sm:grid-cols-2
+            sm:gap-x-7
+            sm:gap-y-0
+            lg:mt-20
             lg:grid-cols-4
-            lg:gap-x-7
+            lg:gap-x-6
+            xl:gap-x-8
           "
         >
           {FEATURES.map((feature, index) => (
-            <FeatureCard
+            <div
               key={feature.id}
-              feature={feature}
-              index={index}
-            />
+              className="
+                min-w-0
+                sm:row-span-3
+                sm:grid
+                sm:grid-rows-subgrid
+                sm:[&:nth-child(n+3)]:mt-12
+                lg:[&:nth-child(n+3)]:mt-0
+              "
+            >
+              <FeatureCard
+                feature={feature}
+                index={index}
+              />
+            </div>
           ))}
         </div>
 
         {/* =========================================
-            BOTTOM CENTER CTA
+            MINIMAL BOTTOM CTA
         ========================================= */}
 
         <motion.div
@@ -1467,7 +1660,7 @@ export default function CoverLetterFeatures() {
               ? false
               : {
                   opacity: 0,
-                  y: 15,
+                  y: 20,
                 }
           }
           whileInView={{
@@ -1476,63 +1669,21 @@ export default function CoverLetterFeatures() {
           }}
           viewport={{
             once: true,
-            amount: 0.2,
           }}
           transition={{
-            duration: reduceMotion ? 0 : 0.5,
+            duration: 0.7,
+            delay: 0.2,
             ease: EASE,
           }}
           className="
-            mt-14
+            mt-12
             flex
-            justify-center
+            justify-start
             sm:mt-16
+            lg:mt-20
           "
         >
-          <Link
-            href={CREATE_URL}
-            className="
-              group
-              inline-flex
-              min-h-[52px]
-              w-full
-              items-center
-              justify-center
-              gap-2.5
-              rounded-xl
-              bg-[#07183F]
-              px-8
-              text-[13px]
-              font-semibold
-              text-white
-              shadow-[0_10px_25px_rgba(7,24,63,0.12)]
-              transition-all
-              duration-200
-              hover:-translate-y-0.5
-              hover:bg-[#10285D]
-              hover:shadow-[0_14px_30px_rgba(7,24,63,0.16)]
-              focus-visible:outline-2
-              focus-visible:outline-offset-4
-              focus-visible:outline-accent
-              sm:w-auto
-              dark:bg-accent
-              dark:text-[#07183F]
-              dark:hover:bg-accent/90
-              motion-reduce:transform-none
-            "
-          >
-            Create My Cover Letter
-
-            <ArrowRight
-              size={17}
-              className="
-                transition-transform
-                duration-200
-                group-hover:translate-x-1
-              "
-              aria-hidden="true"
-            />
-          </Link>
+             <CreateCoverLetterButton/>
         </motion.div>
       </div>
     </section>

@@ -10,7 +10,6 @@ import {
 import {
   AlertCircle,
   ArrowUpRight,
-  Building2,
   Check,
   CheckCircle2,
   ExternalLink,
@@ -38,13 +37,6 @@ const INITIAL_FORM = {
   email: "",
   message: "",
 };
-
-const COMPANY_DETAILS = [
-  ["Brand", "QORLIQ"],
-  ["Operated by", "HOORAB GROUP OF COMPANIES LTD"],
-  ["Company Reg. No.", "15800546"],
-  ["VAT", "GB-506539390"],
-];
 
 const ERROR_DURATION = 7000;
 
@@ -124,9 +116,9 @@ function FormField({
             error ? `contact-${name}-error` : undefined
           }
           className={`
-            h-[52px] w-full rounded-xl border
+            h-12 w-full rounded-xl border
             bg-background pl-12 pr-4
-            text-[14px] text-text-primary
+            text-[16px] text-text-primary sm:text-[14px]
             outline-none transition-all duration-200
             placeholder:text-text-muted focus:ring-[3px]
             ${
@@ -166,163 +158,74 @@ function FormField({
 function ContactInformation() {
   const reveal = useReveal();
 
+  const rowClass =
+    "group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-background px-3.5 py-3";
+  const iconClass =
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#089D98]/10 text-[#089D98] dark:text-accent";
+  const linkClass = `${rowClass} transition-colors hover:border-[#089D98]/50 focus-visible:outline-2 focus-visible:outline-accent`;
+
   return (
     <motion.aside
       {...reveal(0.1)}
       aria-labelledby="contact-information-heading"
-      className="
-        flex h-full min-w-0 flex-col
-        overflow-hidden rounded-[24px]
-        border border-border bg-surface
-        shadow-[0_12px_42px_rgba(7,24,63,0.045)]
-        sm:rounded-[26px]
-      "
+      className="flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-5 sm:p-6"
     >
-      {/* TOP ACCENT */}
+      <h2 style={{ fontSize: "clamp(1.625rem, 1.45rem + 0.75vw, 2rem)", lineHeight: 1.3 }}
+        id="contact-information-heading"
+        className="font-semibold tracking-[-0.01em] text-text-primary"
+      >
+        Get in touch
+      </h2>
 
-      <div className="h-[3px] w-full shrink-0 bg-gradient-to-r from-[#07183F] via-[#089D98] to-[#04c6ca]" />
+      <p className="mt-1.5 text-[14px] leading-6 text-text-secondary">
+        Help with your account, billing or CV.
+      </p>
 
-      <div className="flex flex-1 flex-col p-5 sm:p-6 lg:p-7">
-        {/* HEADING */}
-
-        <div className="border-b border-border pb-5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#089D98] dark:text-accent">
-            CONTACT INFORMATION
-          </p>
-
-          <h2
-            id="contact-information-heading"
-            className="mt-2 text-[clamp(2rem,3vw,2.7rem)] font-semibold leading-[1.12] tracking-[-0.06em] text-text-primary"
-          >
-            Get in touch
-            <span className="text-[#089D98] dark:text-accent">
-              .
+      <div className="mt-5 space-y-3">
+        <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
+          <span className={iconClass}>
+            <Mail size={18} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] text-text-muted">Email</span>
+            <span className="block break-all text-[14px] font-semibold text-text-primary">
+              {CONTACT_EMAIL}
             </span>
-          </h2>
+          </span>
+          <ArrowUpRight size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+        </a>
 
-          <p className="mt-2 max-w-[440px] text-[13px] leading-[1.7] text-text-secondary">
-            Have a question about QORLIQ CV? Reach our team for
-            account, billing and CV-related assistance.
-          </p>
-        </div>
+        <a href={WEBSITE} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          <span className={iconClass}>
+            <Globe2 size={18} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] text-text-muted">Website</span>
+            <span className="block break-all text-[14px] font-semibold text-text-primary">
+              www.qorliqcv.com
+            </span>
+          </span>
+          <ExternalLink size={15} className="shrink-0 text-text-muted" aria-hidden="true" />
+        </a>
 
-        {/* EMAIL + WEBSITE */}
-
-        <div className="space-y-4 border-b border-border py-5">
-          <a
-            href={`mailto:${CONTACT_EMAIL}`}
-            className="group flex min-w-0 items-start gap-3"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#089D98]/10 text-[#089D98] dark:text-accent">
-              <Mail size={19} strokeWidth={1.8} />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="text-[12px] text-text-muted">
-                Email address
-              </p>
-              <p className="mt-0.5 break-all text-[13px] font-semibold text-text-primary transition-colors group-hover:text-[#089D98] dark:group-hover:text-accent">
-                {CONTACT_EMAIL}
-              </p>
-            </div>
-
-            <ArrowUpRight
-              size={16}
-              className="mt-1 shrink-0 text-text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-            />
-          </a>
-
-          <a
-            href={WEBSITE}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex min-w-0 items-start gap-3"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#089D98]/10 text-[#089D98] dark:text-accent">
-              <Globe2 size={19} strokeWidth={1.8} />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="text-[12px] text-text-muted">
-                Official website
-              </p>
-              <p className="mt-0.5 text-[13px] font-semibold text-text-primary transition-colors group-hover:text-[#089D98] dark:group-hover:text-accent">
-                www.qorliqcv.com
-              </p>
-            </div>
-
-            <ExternalLink
-              size={15}
-              className="mt-1 shrink-0 text-text-muted"
-            />
-          </a>
-        </div>
-
-        {/* LOCATION */}
-
-        <div className="flex items-start gap-3 border-b border-border py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#089D98]/10 text-[#089D98] dark:text-accent">
-            <MapPin size={19} strokeWidth={1.8} />
-          </div>
-
-          <div>
-            <h3 className="text-[14px] font-semibold text-text-primary">
-              Where we are
-            </h3>
-
-            <p className="mt-1 text-[13px] leading-[1.7] text-text-secondary">
+        <div className={rowClass}>
+          <span className={iconClass}>
+            <MapPin size={18} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] text-text-muted">Location</span>
+            <span className="block text-[14px] font-semibold text-text-primary">
               United Kingdom
-              <br />
-              Serving Clients Internationally
-            </p>
-          </div>
-        </div>
-
-        {/* COMPANY */}
-
-        <div className="pt-5">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#089D98]/10 text-[#089D98] dark:text-accent">
-              <Building2 size={19} strokeWidth={1.8} />
-            </div>
-
-            <h3 className="text-[14px] font-semibold text-text-primary">
-              Company
-            </h3>
-          </div>
-
-          <dl className="space-y-2.5">
-            {COMPANY_DETAILS.map(([label, value]) => (
-              <div
-                key={label}
-                className="grid grid-cols-[105px_minmax(0,1fr)] gap-3 text-[13px] sm:grid-cols-[125px_minmax(0,1fr)]"
-              >
-                <dt className="text-text-muted">
-                  {label}
-                </dt>
-
-                <dd className="min-w-0 break-words font-semibold leading-[1.5] text-text-primary">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        {/* BOTTOM NOTE */}
-
-        <div className="mt-auto pt-5">
-          <div className="flex items-start gap-2 border-t border-border pt-4 text-[12px] leading-[1.7] text-text-muted">
-            <ShieldCheck
-              size={16}
-              className="mt-0.5 shrink-0 text-[#089D98] dark:text-accent"
-            />
-
-            <span>
-              Your enquiry will be handled by the QORLIQ CV support team.
             </span>
-          </div>
+          </span>
         </div>
+      </div>
+
+      <div className="mt-auto pt-5">
+        <p className="flex items-start gap-2 border-t border-border pt-4 text-[12px] leading-5 text-text-muted">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#089D98] dark:text-accent" aria-hidden="true" />
+          Your enquiry will be handled by the QORLIQ CV support team.
+        </p>
       </div>
     </motion.aside>
   );
@@ -527,9 +430,9 @@ function SuccessPopup({ open, onClose, reducedMotion }) {
                 SUCCESS
               </p>
 
-              <h2
+              <h2 style={{ fontSize: "clamp(1.3125rem, 1.22rem + 0.4vw, 1.4375rem)", lineHeight: 1.4 }}
                 id="contact-success-title"
-                className="mt-2 text-[25px] font-semibold leading-tight tracking-[-0.05em] text-text-primary"
+                className="mt-2 font-semibold tracking-[-0.02em] text-text-primary"
               >
                 Message sent successfully!
               </h2>
@@ -663,7 +566,7 @@ function ErrorNotification({
             />
 
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-bold">
+              <p className="text-[16px] font-bold">
                 Something went wrong
               </p>
 
@@ -858,9 +761,9 @@ export default function ContactForm() {
     <section
       id="contact-form"
       aria-label="Contact QORLIQ CV"
-      className="relative bg-background py-14 sm:py-20 lg:py-24"
+      className="relative bg-background py-10 sm:py-14 lg:py-16"
     >
-      <div className="mx-auto w-full max-w-[1232px] px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto w-full max-w-[1080px] px-4 sm:px-6 lg:px-8">
         {/* ================================================
             TWO-COLUMN LAYOUT
             LEFT: CONTACT FORM
@@ -868,9 +771,9 @@ export default function ContactForm() {
         ================================================= */}
 
         <div className="
-          grid grid-cols-1 items-stretch gap-6
-          lg:grid-cols-[1.05fr_0.95fr]
-          lg:gap-7 xl:gap-8
+          grid grid-cols-1 items-stretch gap-5 lg:items-start
+          lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]
+          lg:gap-6
         ">
           {/* ================================================
               LEFT SIDE — CONTACT FORM
@@ -880,20 +783,14 @@ export default function ContactForm() {
             {...reveal(0)}
             className="
               flex h-full min-w-0 flex-col
-              overflow-hidden rounded-[24px]
+              overflow-hidden rounded-2xl
               border border-border bg-surface
-              shadow-[0_12px_42px_rgba(7,24,63,0.045)]
-              sm:rounded-[26px]
             "
           >
-            {/* TOP ACCENT */}
-
-            <div className="h-[3px] w-full shrink-0 bg-gradient-to-r from-[#07183F] via-[#089D98] to-[#04c6ca]" />
-
             <div className="flex flex-1 flex-col p-5 sm:p-6 lg:p-7">
               {/* FORM HEADER */}
 
-              <div className="mb-6 border-b border-border pb-5">
+              <div className="mb-5 border-b border-border pb-4">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#089D98]/10 text-[#089D98] dark:text-accent">
                     <MessageSquareText
@@ -903,9 +800,9 @@ export default function ContactForm() {
                   </div>
 
                   <div>
-                    <h2
+                    <h2 style={{ fontSize: "clamp(1.625rem, 1.45rem + 0.75vw, 2rem)", lineHeight: 1.3 }}
                       id="contact-form-heading"
-                      className="text-[20px] font-semibold tracking-[-0.04em] text-text-primary"
+                      className="font-semibold tracking-[-0.01em] text-text-primary"
                     >
                       Send us a message
                     </h2>
@@ -998,7 +895,7 @@ export default function ContactForm() {
                         min-h-[170px] w-full resize-y
                         rounded-xl border bg-background
                         py-4 pl-12 pr-4
-                        text-[14px] leading-7 text-text-primary
+                        text-[16px] leading-7 text-text-primary sm:text-[14px]
                         outline-none transition-all duration-200
                         placeholder:text-text-muted focus:ring-[3px]
                         ${

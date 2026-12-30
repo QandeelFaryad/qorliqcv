@@ -231,11 +231,13 @@ export default function PartnershipsCertificates() {
         OUR NETWORK
       </p>
     </div>
-
-    <h2 className="text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.12] tracking-[-0.06em] text-text-primary">
-      Partnerships & Certifications
-      <span className="text-[#089D98] dark:text-accent">.</span>
-    </h2>
+<h2
+  style={{ fontSize: "clamp(2.125rem, 1.75rem + 1.6vw, 3rem)", lineHeight: 1.18 }}
+  className="text-balance font-semibold tracking-[-0.04em] text-text-primary"
+>
+  Partnerships & Certifications
+  <span className="text-[#089D98] dark:text-accent">.</span>
+</h2>
   </div>
 
   <div className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-surface px-4 py-2">

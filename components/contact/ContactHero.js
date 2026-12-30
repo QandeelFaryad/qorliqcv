@@ -551,18 +551,18 @@ export default function ContactHero() {
               MAIN HEADING
           ================================================= */}
 
-          <motion.h1
-            id="contact-hero-title"
-            {...enter(0.09, 23)}
-            className="
-              max-w-[750px]
-              text-[clamp(2.8rem,5.3vw,5.2rem)]
-              font-bold
-              leading-[1.08]
-              tracking-[-0.065em]
-              text-text-primary
-            "
-          >
+<motion.h1
+  id="contact-hero-title"
+  {...enter(0.09, 23)}
+  style={{ fontSize: "clamp(2.375rem, 1.7rem + 3vw, 3.75rem)", lineHeight: 1.12 }}
+  className="
+    max-w-[750px]
+    text-balance
+    font-bold
+    tracking-[-0.045em]
+    text-text-primary
+  "
+>
             Get in touch with the QORLIQ CV{" "}
             <span
               className="

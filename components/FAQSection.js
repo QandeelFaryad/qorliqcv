@@ -555,7 +555,7 @@ export default function FAQSection() {
             className="mt-8"
           >
             <Link
-              href="/dashboard/support"
+              href="/support"
               className="
                 group
                 inline-flex

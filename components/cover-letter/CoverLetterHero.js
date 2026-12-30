@@ -12,8 +12,8 @@ import {
   ArrowUpRight,
   CheckCircle2,
   FileText,
-  Sparkles,
 } from "lucide-react";
+import CreateCoverLetterButton from "@/components/cover-letter/CreateCoverLetterButton";
 
 /* =========================================================
    CONFIGURATION
@@ -67,11 +67,12 @@ function Reveal({
 const primaryButton = `
   group
   inline-flex
-  min-h-[52px]
+  h-11
   items-center
   justify-center
   gap-2.5
   rounded-xl
+  whitespace-nowrap
   bg-[#07183F]
   px-6
   text-[13px]
@@ -79,20 +80,23 @@ const primaryButton = `
   text-white
   transition-all
   duration-200
+  shadow-sm
   hover:-translate-y-0.5
-  hover:shadow-[0_12px_28px_rgba(7,24,63,0.18)]
+  hover:bg-[#102b66]
+  hover:shadow-[0_8px_20px_rgba(7,24,63,0.15)]
   active:translate-y-0
   focus-visible:outline-2
   focus-visible:outline-offset-2
   focus-visible:outline-accent
   dark:bg-accent
-  dark:text-[#07183F]
+  dark:text-[#061747]
+  dark:hover:bg-accent-hover
 `;
 
 const secondaryButton = `
   group
   inline-flex
-  min-h-[52px]
+  h-11
   items-center
   justify-center
   gap-2.5
@@ -104,8 +108,11 @@ const secondaryButton = `
   text-[13px]
   font-semibold
   text-text-primary
+  whitespace-nowrap
+  shadow-sm
   transition-all
   duration-200
+  hover:-translate-y-0.5
   hover:border-accent
   hover:bg-background-soft
   focus-visible:outline-2
@@ -129,23 +136,6 @@ function CoverLetterPreview() {
         max-w-[530px]
       "
     >
-      {/* BACKGROUND GLOW */}
-
-      <div
-        aria-hidden="true"
-        className="
-          pointer-events-none
-          absolute
-          -inset-5
-          rounded-[36px]
-          bg-gradient-to-br
-          from-accent/10
-          via-transparent
-          to-blue-500/10
-          blur-2xl
-        "
-      />
-
       {/* DOCUMENT */}
 
       <motion.div
@@ -184,7 +174,7 @@ function CoverLetterPreview() {
 
         <div className="h-[5px] bg-[#07183F]" />
 
-        <div className="px-6 pb-8 pt-8 sm:px-9 sm:pb-10 sm:pt-10">
+        <div className="px-6 pb-20 pt-8 sm:px-9 sm:pb-20 sm:pt-10">
           {/* DOCUMENT HEADER */}
 
           <div className="flex items-start justify-between gap-3">
@@ -198,7 +188,14 @@ function CoverLetterPreview() {
                   sm:text-[23px]
                 "
               >
-                Alex Morgan
+                <span
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(to top, #17d4d0 35%, transparent 35%)",
+                  }}
+                >
+                  Alex Morgan
+                </span>
               </h3>
 
               <p
@@ -376,10 +373,10 @@ function CoverLetterPreview() {
           flex
           items-center
           gap-3
-          rounded-xl
+          rounded-[11px]
           border
-          border-border
-          bg-surface
+          border-white/10
+          bg-[#0b0b0b]
           px-4
           py-3
           shadow-[0_15px_45px_rgba(7,24,63,0.12)]
@@ -394,19 +391,19 @@ function CoverLetterPreview() {
             items-center
             justify-center
             rounded-xl
-            bg-emerald-500/10
-            text-emerald-600
+            bg-accent/15
+            text-accent
           "
         >
           <CheckCircle2 size={21} />
         </div>
 
         <div>
-          <p className="text-[12px] font-semibold text-text-primary">
+          <p className="text-[12px] font-semibold text-white">
             Professional layout
           </p>
 
-          <p className="mt-1 text-[10px] text-text-muted">
+          <p className="mt-1 text-[10px] text-white/55">
             Ready to personalize
           </p>
         </div>
@@ -420,6 +417,8 @@ function CoverLetterPreview() {
 ========================================================= */
 
 export default function CoverLetterHero() {
+  const reduceMotion = useReducedMotion();
+
   return (
     <section
       aria-labelledby="cover-letter-hero-title"
@@ -427,28 +426,9 @@ export default function CoverLetterHero() {
         relative
         isolate
         overflow-hidden
-        border-b
-        border-border
         bg-background
       "
     >
-      {/* BACKGROUND DECORATION */}
-
-      <div
-        aria-hidden="true"
-        className="
-          pointer-events-none
-          absolute
-          -right-32
-          -top-40
-          h-[470px]
-          w-[470px]
-          rounded-full
-          bg-accent/5
-          blur-[100px]
-        "
-      />
-
       {/* MAIN HERO CONTAINER */}
 
       <div
@@ -474,34 +454,18 @@ export default function CoverLetterHero() {
       >
         {/* LEFT CONTENT */}
 
-        <div className="relative z-10 min-w-0">
+        <div className="relative z-10 min-w-0 [container-type:inline-size]">
           {/* BADGE */}
 
           <Reveal>
-            <span
-              className="
-                inline-flex
-                items-center
-                gap-2
-                rounded-full
-                border
-                border-accent/25
-                bg-accent/10
-                px-4
-                py-2
-                text-[11px]
-                font-semibold
-                uppercase
-                tracking-[0.12em]
-                text-text-primary
-              "
-            >
-              <Sparkles
-                size={15}
-                className="text-accent"
-              />
+            <span className="inline-flex items-center gap-3 rounded-full border border-border-strong bg-surface py-1.5 pl-1.5 pr-4">
+              <span className="rounded-full bg-accent px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#061747]">
+                New
+              </span>
 
-              QORLIQ Cover Letter Builder
+              <span className="text-[11px] font-medium text-text-primary">
+                QORLIQ Cover Letter Builder
+              </span>
             </span>
           </Reveal>
 
@@ -510,27 +474,35 @@ export default function CoverLetterHero() {
           <Reveal delay={0.08}>
             <h1
               id="cover-letter-hero-title"
+              // cqw = left column ki width ke hisab se size, taake 3 lines hi banen
+              style={{ fontSize: "min(4.125rem, 10.2cqw)" }}
               className="
                 mt-7
-                max-w-[680px]
-                text-[clamp(38px,5.1vw,66px)]
                 font-semibold
                 leading-[1.08]
-                tracking-[-0.065em]
+                tracking-[-0.055em]
                 text-text-primary
               "
             >
-              Your next opportunity
-              starts with{" "}
-              <span
-                className="
-                  font-editorial
-                  font-normal
-                  italic
-                  text-accent
-                "
-              >
-                the right words.
+              <span className="block whitespace-nowrap">Your next</span>
+              <span className="block whitespace-nowrap">opportunity starts</span>
+              <span className="block whitespace-nowrap">
+                with{" "}
+                <span className="relative inline-block">
+                  <span className="relative z-10 font-editorial font-normal italic tracking-[-0.045em] text-text-primary">
+                    the right words.
+                  </span>
+
+                  {/* Animated cyan underline (same as home) */}
+                  <motion.span
+                    aria-hidden="true"
+                    initial={reduceMotion ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.85, delay: 1, ease: EASE }}
+                    style={{ transformOrigin: "left center" }}
+                    className="absolute bottom-[0.07em] left-0 z-0 h-[0.22em] w-full bg-accent"
+                  />
+                </span>
               </span>
             </h1>
           </Reveal>
@@ -561,21 +533,7 @@ export default function CoverLetterHero() {
 
           <Reveal delay={0.23}>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link
-                href={CREATE_URL}
-                className={primaryButton}
-              >
-                Create My Cover Letter
-
-                <ArrowRight
-                  size={18}
-                  className="
-                    transition-transform
-                    group-hover:translate-x-1
-                  "
-                  aria-hidden="true"
-                />
-              </Link>
+                <CreateCoverLetterButton/>
 
               <a
                 href="#how-it-works"
@@ -602,9 +560,6 @@ export default function CoverLetterHero() {
                 items-center
                 gap-x-6
                 gap-y-3
-                border-t
-                border-border
-                pt-6
               "
             >
               {[
@@ -618,14 +573,13 @@ export default function CoverLetterHero() {
                     inline-flex
                     items-center
                     gap-2
-                    text-[12px]
-                    font-medium
+                    text-[11px]
                     text-text-secondary
                   "
                 >
                   <CheckCircle2
-                    size={15}
-                    className="text-accent"
+                    size={13}
+                    className="fill-accent text-[#061747]"
                     aria-hidden="true"
                   />
 

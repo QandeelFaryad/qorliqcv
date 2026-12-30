@@ -2179,7 +2179,7 @@ function SkillsStep({
                 addSkill(skillInput);
               }
             }}
-            className="py-4  flex-1 rounded-2xl border border-border bg-background-soft px-4 text-sm text-text-primary outline-none transition placeholder:text-text-muted focus:border-accent"
+            className="py-4  w-full flex-none h-[54px]! min-h-[54px]! sm:h-auto! sm:min-h-0! sm:flex-1 sm:w-auto rounded-2xl border border-border bg-background-soft px-4 text-smtext-text-primary outline-none transition placeholder:text-text-muted focus:border-accent"
           />
 
           <button
@@ -2241,7 +2241,7 @@ function SkillsStep({
                 addLanguage(languageInput);
               }
             }}
-            className="py-4 flex-1 rounded-2xl border border-border bg-background-soft px-4 text-sm text-text-primary outline-none transition placeholder:text-text-muted focus:border-accent"
+            className="py-4 w-full flex-none h-[54px]! min-h-[54px]! sm:h-auto! sm:min-h-0! sm:flex-1 sm:w-auto rounded-2xl border border-border bg-background-soft px-4 text-sm text-text-primary outline-none transition placeholder:text-text-muted focus:border-accent"
           />
 
           <button
@@ -3366,7 +3366,7 @@ function DynamicListInput({
               onAdd();
             }
           }}
-          className="py-4 flex-1 rounded-2xl border border-border bg-background-soft px-4 text-sm text-text-primary outline-none transition placeholder:text-text-muted focus:border-accent"
+          className="py-4 w-full flex-none h-[54px]! min-h-[54px]! sm:h-auto! sm:min-h-0! sm:flex-1 sm:w-auto rounded-2xl border border-border bg-background-soft px-4 text-sm text-text-primary outline-none transition placeholder:text-text-muted focus:border-accent"
         />
 
         <button

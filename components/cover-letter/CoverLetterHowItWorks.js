@@ -1,191 +1,219 @@
 "use client";
 
-import Link from "next/link";
+
 
 import {
-  ArrowRight,
-  Check,
-  ChevronRight,
-  Download,
-  FileText,
+
+  CheckCheck,
+  LayoutTemplate,
   PenLine,
-  Sparkles,
 } from "lucide-react";
 
 import {
   motion,
   useReducedMotion,
 } from "motion/react";
+import CreateCoverLetterButton from "@/components/cover-letter/CreateCoverLetterButton";
 
 /* =========================================================
-   QORLIQ CV — HOW IT WORKS
-
-   DESIGN:
-   - Clean white/light background
-   - QORLIQ navy #07183F
-   - QORLIQ teal #16D4CF
-   - Four-step workflow
-   - Four cards per desktop row
-   - Responsive tablet/mobile layout
-   - Smooth scroll animations
+   COVER LETTER STEPS
 ========================================================= */
 
-const EASE = [0.22, 1, 0.36, 1];
-
-const CREATE_URL = "/cover-letter/create";
-
-/* =========================================================
-   STEPS DATA
-========================================================= */
-
-const STEPS = [
+const steps = [
   {
     number: "01",
-    title: "Choose Your Template",
+    title: "Choose a template",
     description:
-      "Explore 15 professional cover letter designs and choose the one that best reflects your career.",
-    icon: FileText,
-    detail: "15 professional designs",
+      "Pick a layout that matches your CV. Start from scratch or import your existing CV.",
+    icon: LayoutTemplate,
   },
   {
     number: "02",
-    title: "Enter Your Details",
+    title: "Write your letter",
     description:
-      "Add your experience, skills, target job title and company details to personalize your letter.",
+      "Add the job title and company. Write your own draft or use AI to connect your experience to the role.",
     icon: PenLine,
-    detail: "Simple guided editor",
   },
   {
     number: "03",
-    title: "Personalize with AI",
+    title: "Review and download",
     description:
-      "Generate a tailored draft and refine the wording to highlight your strengths and experience.",
-    icon: Sparkles,
-    detail: "AI writing assistance",
-  },
-  {
-    number: "04",
-    title: "Review & Download",
-    description:
-      "Check the final layout, make any changes and download your professional cover letter.",
-    icon: Download,
-    detail: "PDF & Word formats",
+      "Check the company name, contact details and layout in the preview. Make any final edits and download your letter.",
+    icon: CheckCheck,
   },
 ];
+
+/* =========================================================
+   ANIMATION CONFIG
+========================================================= */
+
+const ease = [0.22, 1, 0.36, 1];
+
+const fadeUp = {
+  hidden: {
+    opacity: 0,
+    y: 35,
+  },
+
+  visible: {
+    opacity: 1,
+    y: 0,
+  },
+};
 
 /* =========================================================
    STEP CARD
 ========================================================= */
 
-function StepCard({ step, index }) {
-  const reduceMotion = useReducedMotion();
-
+function StepCard({ step, index, reduceMotion }) {
   const Icon = step.icon;
 
   return (
     <motion.article
-      initial={
-        reduceMotion
-          ? false
-          : {
-              opacity: 0,
-              y: 24,
-            }
-      }
-      whileInView={{
-        opacity: 1,
-        y: 0,
-      }}
-      viewport={{
-        once: true,
-        amount: 0.15,
-      }}
+      variants={fadeUp}
       transition={{
-        duration: reduceMotion ? 0 : 0.55,
-        delay: reduceMotion ? 0 : index * 0.08,
-        ease: EASE,
+        duration: 0.8,
+        delay: index * 0.12,
+        ease,
       }}
       className="
         group
         relative
-        flex
-        h-full
         min-w-0
-        flex-col
-        rounded-[20px]
-        border
-        border-border
-        bg-surface
-        p-6
-        transition-all
-        duration-300
-        hover:-translate-y-1
-        hover:border-accent/40
-        hover:shadow-[0_18px_45px_rgba(7,24,63,0.07)]
-        sm:p-7
-        motion-reduce:transform-none
+        border-t
+        border-border-strong
+        pt-6
+        sm:pt-8
+        lg:pt-10
       "
     >
-      {/* TOP ROW */}
+      {/* Animated top cyan line */}
 
-      <div className="flex items-start justify-between gap-4">
-        {/* ICON */}
+      <motion.div
+        initial={reduceMotion ? false : { scaleX: 0 }}
+        whileInView={{ scaleX: 1 }}
+        viewport={{ once: true }}
+        transition={{
+          duration: 0.65,
+          delay: 0.2 + index * 0.15,
+          ease,
+        }}
+        style={{
+          transformOrigin: "left",
+        }}
+        className="
+          absolute
+          left-0
+          top-[-1px]
+          h-[2px]
+          w-[64px]
+          bg-accent
+        "
+      />
+
+      {/* Number + Icon */}
+
+      <div
+        className="
+          flex
+          items-start
+          justify-between
+          gap-4
+        "
+      >
+        {/* Editorial number */}
+
+        <motion.span
+          whileHover={
+            reduceMotion
+              ? undefined
+              : {
+                  y: -5,
+                }
+          }
+          className="
+            inline-block
+            font-editorial
+            text-[80px]
+            font-normal
+            italic
+            leading-[0.9]
+            tracking-[-0.09em]
+            text-text-primary
+            sm:text-[90px]
+            lg:text-[100px]
+            xl:text-[112px]
+          "
+        >
+          {step.number}
+        </motion.span>
+
+        {/* Minimal circular icon */}
 
         <div
           className="
             flex
-            h-[54px]
-            w-[54px]
-            shrink-0
+            h-10
+            w-10
             items-center
             justify-center
-            rounded-[15px]
+            rounded-full
             border
-            border-accent/15
-            bg-accent/10
-            text-accent
+            border-border
+            bg-surface
+            text-text-secondary
+            opacity-70
             transition-all
             duration-300
-            group-hover:border-accent/25
-            group-hover:bg-accent/15
+            group-hover:border-accent
+            group-hover:text-accent
+            group-hover:opacity-100
+            sm:h-11
+            sm:w-11
           "
         >
           <Icon
-            size={24}
-            strokeWidth={1.8}
-            aria-hidden="true"
+            size={19}
+            strokeWidth={1.5}
           />
         </div>
-
-        {/* STEP NUMBER */}
-
-        <span
-          className="
-            select-none
-            text-[37px]
-            font-semibold
-            leading-none
-            tracking-[-0.075em]
-            text-text-primary/10
-            transition-colors
-            duration-300
-            group-hover:text-accent/25
-          "
-        >
-          {step.number}
-        </span>
       </div>
 
-      {/* CONTENT */}
+      {/* Animated cyan underline */}
 
-      <div className="mt-8">
+      <motion.div
+        initial={reduceMotion ? false : { scaleX: 0 }}
+        whileInView={{ scaleX: 1 }}
+        viewport={{ once: true }}
+        transition={{
+          duration: 0.55,
+          delay: 0.45 + index * 0.12,
+          ease,
+        }}
+        style={{
+          transformOrigin: "left",
+        }}
+        className="
+          mt-5
+          h-[4px]
+          w-[38px]
+          bg-accent
+          sm:mt-6
+        "
+      />
+
+      {/* Step content */}
+
+      <div className="mt-6 max-w-[350px]">
         <h3
           className="
-            text-[18px]
+            text-[21px]
             font-semibold
-            leading-[1.35]
-            tracking-[-0.035em]
+            leading-[1.25]
+            tracking-[-0.045em]
             text-text-primary
+            sm:text-[23px]
+            lg:text-[24px]
           "
         >
           {step.title}
@@ -194,110 +222,21 @@ function StepCard({ step, index }) {
         <p
           className="
             mt-3
-            text-[13px]
+            text-[14px]
             leading-[1.85]
             text-text-secondary
+            sm:text-[15px]
           "
         >
           {step.description}
         </p>
-      </div>
-
-      {/* BOTTOM DETAIL */}
-
-      <div
-        className="
-          mt-auto
-          flex
-          items-center
-          gap-2
-          border-t
-          border-border
-          pt-5
-          text-[11px]
-          font-medium
-          text-text-secondary
-        "
-        style={{
-          marginTop: "auto",
-        }}
-      >
-        <span
-          className="
-            flex
-            h-5
-            w-5
-            shrink-0
-            items-center
-            justify-center
-            rounded-full
-            bg-accent/10
-            text-accent
-          "
-        >
-          <Check
-            size={12}
-            strokeWidth={2.5}
-            aria-hidden="true"
-          />
-        </span>
-
-        {step.detail}
       </div>
     </motion.article>
   );
 }
 
 /* =========================================================
-   CONNECTOR
-
-   Displayed between cards on wide screens.
-========================================================= */
-
-function StepConnector() {
-  return (
-    <div
-      aria-hidden="true"
-      className="
-        pointer-events-none
-        absolute
-        left-[12.5%]
-        right-[12.5%]
-        top-[54px]
-        hidden
-        items-center
-        justify-between
-        lg:flex
-      "
-    >
-      <div className="h-px flex-1 border-t border-dashed border-accent/25" />
-
-      <ChevronRight
-        size={15}
-        className="text-accent/50"
-      />
-
-      <div className="h-px flex-1 border-t border-dashed border-accent/25" />
-
-      <ChevronRight
-        size={15}
-        className="text-accent/50"
-      />
-
-      <div className="h-px flex-1 border-t border-dashed border-accent/25" />
-
-      <ChevronRight
-        size={15}
-        className="text-accent/50"
-      />
-
-      <div className="h-px flex-1 border-t border-dashed border-accent/25" />
-    </div>
-  );
-}
-
-/* =========================================================
-   MAIN COMPONENT
+   COVER LETTER HOW IT WORKS
 ========================================================= */
 
 export default function CoverLetterHowItWorks() {
@@ -309,151 +248,231 @@ export default function CoverLetterHowItWorks() {
       aria-labelledby="cover-letter-how-it-works-title"
       className="
         relative
+        w-full
         overflow-hidden
-        border-t
-        border-border
         bg-background
-        px-5
-        py-20
-        font-sans
-        sm:px-8
-        sm:py-24
-        lg:px-12
-        lg:py-28
+        py-24
+        sm:py-28
+        lg:py-36
       "
     >
-      <div className="mx-auto w-full max-w-[1280px]">
+      <div
+        className="
+          mx-auto
+          w-full
+          max-w-[1440px]
+          px-5
+          sm:px-8
+          lg:px-12
+          xl:px-16
+        "
+      >
+        {/* ============================================
+            SECTION INTRODUCTION
+        ============================================ */}
 
-        {/* =========================================
-            SECTION HEADER
-        ========================================= */}
-
-        <motion.div
-          initial={
-            reduceMotion
-              ? false
-              : {
-                  opacity: 0,
-                  y: 18,
-                }
-          }
-          whileInView={{
-            opacity: 1,
-            y: 0,
-          }}
-          viewport={{
-            once: true,
-            amount: 0.3,
-          }}
-          transition={{
-            duration: reduceMotion ? 0 : 0.6,
-            ease: EASE,
-          }}
+        <div
           className="
-            mx-auto
-            max-w-[760px]
-            text-center
+            grid
+            grid-cols-1
+            items-end
+            gap-10
+            lg:grid-cols-[1.2fr_0.8fr]
+            lg:gap-16
           "
         >
-          {/* EYEBROW */}
+          {/* ========================================
+              LEFT SIDE
+          ======================================== */}
 
-          <span
-            className="
-              inline-flex
-              items-center
-              gap-2
-              rounded-full
-              border
-              border-accent/20
-              bg-accent/10
-              px-4
-              py-2
-              text-[11px]
-              font-semibold
-              uppercase
-              tracking-[0.12em]
-              text-text-primary
-            "
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <div>
+            {/* Section label */}
 
-            Simple & Professional
-          </span>
+            <motion.div
+              initial={
+                reduceMotion
+                  ? false
+                  : {
+                      opacity: 0,
+                      y: 15,
+                    }
+              }
+              whileInView={{
+                opacity: 1,
+                y: 0,
+              }}
+              viewport={{
+                once: true,
+                amount: 0.5,
+              }}
+              transition={{
+                duration: 0.6,
+                ease,
+              }}
+              className="
+                mb-7
+                flex
+                items-center
+                gap-3
+                sm:mb-9
+              "
+            >
+              <span
+                className="
+                  font-mono
+                  text-[10px]
+                  font-medium
+                  uppercase
+                  tracking-[0.18em]
+                  text-text-muted
+                "
+              >
+                01 — PROCESS
+              </span>
 
-          {/* HEADING */}
-
-          <h2
-            id="cover-letter-how-it-works-title"
-            className="
-              mt-6
-              text-[clamp(30px,4.5vw,49px)]
-              font-semibold
-              leading-[1.15]
-              tracking-[-0.055em]
-              text-text-primary
-            "
-          >
-            A standout cover letter
-            in{" "}
-            <span className="text-accent">
-              four simple steps.
-            </span>
-          </h2>
-
-          {/* DESCRIPTION */}
-
-          <p
-            className="
-              mx-auto
-              mt-5
-              max-w-[620px]
-              text-[14px]
-              leading-[1.9]
-              text-text-secondary
-              sm:text-[15px]
-            "
-          >
-            From choosing your design to downloading
-            your finished document, QORLIQ CV makes
-            creating a personalized cover letter
-            simple and straightforward.
-          </p>
-        </motion.div>
-
-        {/* =========================================
-            STEP GRID
-        ========================================= */}
-
-        <div className="relative mt-14 sm:mt-16">
-
-          {/* STEPS */}
-
-          <div
-            className="
-              relative
-              z-10
-              grid
-              grid-cols-1
-              items-stretch
-              gap-5
-              sm:grid-cols-2
-              lg:grid-cols-4
-              lg:gap-5
-            "
-          >
-            {STEPS.map((step, index) => (
-              <StepCard
-                key={step.number}
-                step={step}
-                index={index}
+              <span
+                aria-hidden="true"
+                className="
+                  h-px
+                  w-9
+                  bg-accent
+                "
               />
-            ))}
+            </motion.div>
+
+            {/* ====================================
+                MAIN HEADING
+            ==================================== */}
+
+        <h2
+  id="cover-letter-how-it-works-title"
+  style={{
+    fontSize: "clamp(2.25rem, 1.675rem + 2.36vw, 3.6875rem)",
+    lineHeight: 1.1,
+  }}
+  className="mt-4 font-semibold tracking-[-0.055em] text-text-primary"
+>
+  <span className="block">
+    A standout cover letter
+  </span>
+
+  <span className="block">
+    in{" "}
+
+    <span className="relative inline-block">
+      <span className="relative z-10 font-editorial font-normal italic tracking-[-0.045em]">
+        three simple steps.
+      </span>
+
+      <motion.span
+        aria-hidden="true"
+        initial={{ scaleX: 0 }}
+        whileInView={{ scaleX: 1 }}
+        viewport={{ once: true }}
+        transition={{
+          duration: 0.85,
+          delay: 0.3,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        style={{
+          transformOrigin: "left center",
+        }}
+        className="absolute bottom-[0.07em] left-0 z-0 h-[0.22em] w-full bg-accent"
+      />
+    </span>
+  </span>
+</h2>
           </div>
+
+          {/* ========================================
+              RIGHT SIDE DESCRIPTION
+          ======================================== */}
+
+          <motion.div
+            initial={
+              reduceMotion
+                ? false
+                : {
+                    opacity: 0,
+                    y: 25,
+                  }
+            }
+            whileInView={{
+              opacity: 1,
+              y: 0,
+            }}
+            viewport={{
+              once: true,
+              amount: 0.4,
+            }}
+            transition={{
+              duration: 0.8,
+              delay: 0.25,
+              ease,
+            }}
+            className="
+              max-w-[420px]
+              lg:ml-auto
+              lg:pb-3
+            "
+          >
+            <p
+              className="
+                text-[16px]
+                leading-[1.85]
+                tracking-[-0.01em]
+                text-text-secondary
+                sm:text-[17px]
+              "
+            >
+              Create a cover letter in three steps. Show the
+              employer what you can bring to the role with a
+              specific example from your experience.
+            </p>
+          </motion.div>
         </div>
 
-        {/* =========================================
+        {/* ============================================
+            THREE STEPS
+        ============================================ */}
+
+        <motion.div
+          initial={reduceMotion ? false : "hidden"}
+          whileInView="visible"
+          viewport={{
+            once: true,
+            amount: 0.12,
+          }}
+          transition={{
+            staggerChildren: 0.14,
+          }}
+          className="
+            mt-16
+            grid
+            grid-cols-1
+            gap-x-10
+            gap-y-14
+            sm:mt-20
+            md:grid-cols-3
+            md:gap-x-7
+            lg:mt-24
+            lg:gap-x-12
+            xl:gap-x-16
+          "
+        >
+          {steps.map((step, index) => (
+            <StepCard
+              key={step.number}
+              step={step}
+              index={index}
+              reduceMotion={reduceMotion}
+            />
+          ))}
+        </motion.div>
+
+        {/* ============================================
             BOTTOM CTA
-        ========================================= */}
+        ============================================ */}
 
         <motion.div
           initial={
@@ -470,104 +489,21 @@ export default function CoverLetterHowItWorks() {
           }}
           viewport={{
             once: true,
-            amount: 0.2,
           }}
           transition={{
-            duration: reduceMotion ? 0 : 0.55,
-            ease: EASE,
+            duration: 0.7,
+            delay: 0.25,
+            ease,
           }}
           className="
-            mt-12
+            mt-16
             flex
-            flex-col
-            items-center
-            justify-between
-            gap-6
-            rounded-[20px]
-            border
-            border-border
-            bg-background-soft
-            px-6
-            py-7
-            text-center
-            sm:flex-row
-            sm:px-8
-            sm:py-8
-            sm:text-left
+            justify-start
+            sm:mt-20
+            lg:mt-24
           "
         >
-          {/* CTA CONTENT */}
-
-          <div className="max-w-[630px]">
-            <h3
-              className="
-                text-[18px]
-                font-semibold
-                tracking-[-0.035em]
-                text-text-primary
-                sm:text-[20px]
-              "
-            >
-              Ready to make a stronger first impression?
-            </h3>
-
-            <p
-              className="
-                mt-2
-                text-[13px]
-                leading-[1.8]
-                text-text-secondary
-              "
-            >
-              Choose your favorite template and start
-              building a professional cover letter.
-            </p>
-          </div>
-
-          {/* CTA BUTTON */}
-
-          <Link
-            href={CREATE_URL}
-            className="
-              group
-              inline-flex
-              min-h-[50px]
-              w-full
-              shrink-0
-              items-center
-              justify-center
-              gap-2.5
-              rounded-xl
-              bg-[#07183F]
-              px-6
-              text-[13px]
-              font-semibold
-              text-white
-              shadow-[0_10px_25px_rgba(7,24,63,0.12)]
-              transition-all
-              duration-200
-              hover:-translate-y-0.5
-              hover:bg-[#10285D]
-              focus-visible:outline-2
-              focus-visible:outline-offset-4
-              focus-visible:outline-accent
-              sm:w-auto
-              dark:bg-accent
-              dark:text-[#07183F]
-            "
-          >
-            Create My Cover Letter
-
-            <ArrowRight
-              size={17}
-              className="
-                transition-transform
-                duration-200
-                group-hover:translate-x-1
-              "
-              aria-hidden="true"
-            />
-          </Link>
+             <CreateCoverLetterButton/>
         </motion.div>
       </div>
     </section>

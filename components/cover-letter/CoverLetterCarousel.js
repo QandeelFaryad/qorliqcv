@@ -21,6 +21,8 @@ import {
   COVER_LETTER_TEMPLATES,
   CoverLetterDocument,
 } from "./CoverLetterDocument";
+import { motion } from "motion/react";
+import CreateCoverLetterButton from "@/components/cover-letter/CreateCoverLetterButton";
 
 /* =========================================================
    QORLIQ CV — COVER LETTER CAROUSEL
@@ -997,153 +999,48 @@ export default function CoverLetterCarousel() {
       {/* ===============================================
           SECTION HEADER
       =============================================== */}
+<div className="relative z-10 mx-auto max-w-[1200px] px-5 text-center sm:px-8 lg:px-12">
+  {/* EYEBROW */}
+  <span className="inline-flex items-center gap-3 rounded-full border border-border-strong bg-surface py-1.5 pl-1.5 pr-4">
+    <span className="rounded-full bg-accent px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#061747]">
+      {TOTAL} Designs
+    </span>
+    <span className="text-[11px] font-medium text-text-primary">
+      Cover Letter Collection
+    </span>
+  </span>
 
-      <div
-        className="
-          relative
-          z-10
+  {/* MAIN HEADING */}
+ <h2
+  id="cover-letter-carousel-title"
+  style={{ fontSize: "clamp(2.25rem, 1.675rem + 2.36vw, 3.6875rem)", lineHeight: 1.1 }}
+  className="mt-4 font-semibold tracking-[-0.055em] text-text-primary"
+>
+  <span className="block">Your cover letter,</span>
+  <span className="relative inline-block">
+    <span className="relative z-10 font-editorial font-normal italic tracking-[-0.045em]">
+      ready in minutes.
+    </span>
+    <motion.span
+      aria-hidden="true"
+      initial={{ scaleX: 0 }}
+      whileInView={{ scaleX: 1 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.85, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      style={{ transformOrigin: "left center" }}
+      className="absolute bottom-[0.07em] left-0 z-0 h-[0.22em] w-full bg-accent"
+    />
+  </span>
+</h2>
 
-          mx-auto
-          max-w-[1200px]
+  {/* DESCRIPTION */}
+  <p className="mx-auto mt-3 max-w-[480px] text-[14px] leading-[1.75] text-text-secondary sm:text-[15px]">
+    Pick a design, add your details with ready-made sections, and make it yours.
+  </p>
 
-          px-5
-          text-center
-
-          sm:px-8
-          lg:px-12
-        "
-      >
-        {/* EYEBROW */}
-
-        <span
-          className="
-            inline-flex
-            items-center
-            gap-2
-
-            rounded-full
-
-            border
-            border-[#16D4CF]/25
-
-            bg-[#16D4CF]/10
-
-            px-4
-            py-2
-
-            text-[11px]
-            font-semibold
-            uppercase
-            tracking-[0.12em]
-
-            text-text-primary
-          "
-        >
-          <span
-            aria-hidden="true"
-            className="
-              h-1.5
-              w-1.5
-              rounded-full
-              bg-[#16D4CF]
-            "
-          />
-
-          QORLIQ Cover Letter Collection
-        </span>
-
-        {/* MAIN HEADING */}
-
-        <h2
-          id="cover-letter-carousel-title"
-          className="
-            mx-auto
-            mt-4
-            max-w-[1050px]
-
-            text-[clamp(32px,4.5vw,56px)]
-
-            font-semibold
-            leading-[1.13]
-            tracking-[-0.055em]
-
-            text-text-primary
-          "
-        >
-          Create your cover letter with{" "}
-
-          <span className="text-[#16D4CF]">
-            pre-built sections
-          </span>
-        </h2>
-
-        {/* DESCRIPTION */}
-
-        <p
-          className="
-            mx-auto
-            mt-3
-            max-w-[620px]
-
-            text-[14px]
-            leading-[1.75]
-
-            text-text-secondary
-
-            sm:text-[16px]
-          "
-        >
-          Choose from {TOTAL} professionally designed
-          cover letters and create a polished
-          introduction for your next opportunity.
-        </p>
-
-        {/* MAIN CTA */}
-
-        <button type="button" aria-haspopup="dialog"
-          onClick={() => setSelected(COVER_LETTER_TEMPLATES[activeIndex] || COVER_LETTER_TEMPLATES[0])}
-          className={`
-            group
-
-            mt-5
-
-            inline-flex
-            min-h-[48px]
-
-            items-center
-            justify-center
-            gap-2.5
-
-            rounded-xl
-            px-7
-
-            text-[13px]
-            font-semibold
-
-            shadow-[0_8px_22px_rgba(7,24,63,0.12)]
-
-            transition-all
-            duration-200
-
-            motion-safe:hover:-translate-y-0.5
-
-            ${PRIMARY_BUTTON}
-          `}
-        >
-          Create My Cover Letter
-
-          <ArrowRight
-            size={17}
-            strokeWidth={2}
-            aria-hidden="true"
-            className="
-              transition-transform
-              duration-200
-              motion-safe:group-hover:translate-x-1
-            "
-          />
-        </button>
-      </div>
+  {/* MAIN CTA */}
+    <CreateCoverLetterButton/>
+</div>
 
       {/* ===============================================
           RESPONSIVE CAROUSEL

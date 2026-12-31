@@ -1,4 +1,4 @@
-"use client";
+import { letterFonts, lineSpacing } from "@/lib/letterFormatting";
 
 /* =========================================================
    QORLIQ CV — COVER LETTER DOCUMENTS
@@ -348,6 +348,7 @@ function LetterBody({ template, compact = false }) {
 
   return (
     <div
+      data-letter-spacing={c.lineSpacing}
       className={
         compact
           ? "space-y-[1.5cqw]"
@@ -355,7 +356,7 @@ function LetterBody({ template, compact = false }) {
       }
       style={{
         fontSize: "2.55cqw",
-        lineHeight: 1.55,
+        lineHeight: c.lineSpacing ?? lineSpacing.default,
         color: "#334155",
       }}
     >
@@ -442,7 +443,7 @@ function LetterHeader({ template }) {
       return (
         <header
           className="mb-[8cqw] text-center"
-          style={{ fontFamily: "Georgia, serif" }}
+          style={{ fontFamily: c.fontFamily || "Georgia, serif" }}
         >
           <h3
             className="font-bold"
@@ -556,7 +557,7 @@ function LetterHeader({ template }) {
       return (
         <header
           className="mb-[9cqw]"
-          style={{ fontFamily: "Georgia, serif" }}
+          style={{ fontFamily: c.fontFamily || "Georgia, serif" }}
         >
           <p className="text-[2cqw] uppercase tracking-[0.3em] text-stone-400">
             An Introduction
@@ -579,7 +580,7 @@ function LetterHeader({ template }) {
       return (
         <header
           className="mb-[9cqw] border-y border-[#947640] py-[5cqw] text-center"
-          style={{ fontFamily: "Georgia, serif" }}
+          style={{ fontFamily: c.fontFamily || "Georgia, serif" }}
         >
           <p className="text-[2cqw] uppercase tracking-[0.25em] text-[#947640]">
             Executive Correspondence
@@ -702,7 +703,7 @@ function LetterHeader({ template }) {
       return (
         <header
           className="mb-[9cqw] border-y-2 border-slate-800 py-[5cqw] text-center"
-          style={{ fontFamily: "Georgia, serif" }}
+          style={{ fontFamily: c.fontFamily || "Georgia, serif" }}
         >
           <h3 className="text-[6cqw] text-slate-900">
             {c.person}
@@ -748,7 +749,7 @@ function LetterHeader({ template }) {
       return (
         <header
           className="mb-[9cqw] text-center"
-          style={{ fontFamily: "Georgia, serif" }}
+          style={{ fontFamily: c.fontFamily || "Georgia, serif" }}
         >
           <p className="text-[2cqw] uppercase tracking-[0.2em] text-[#997c4e]">
             Professional Correspondence
@@ -777,7 +778,7 @@ function LetterHeader({ template }) {
 ========================================================= */
 
 // Only the create page supplies data. Gallery thumbnails retain the original examples.
-function bindLetter(template, data) {
+export function bindLetter(template, data) {
   const person = [data.firstName, data.lastName].filter(Boolean).join(" ").trim();
   const manager = (data.hiringManager || "").trim();
   const body = data.body || "";
@@ -799,6 +800,8 @@ function bindLetter(template, data) {
     greeting:hasGreeting || (!body && !manager) ? "" : "Dear " + (manager || "Hiring Manager") + ",",
     paragraphs:body.split(/\n+/).filter(Boolean),
     formattedBody:data.formattedBody,
+    fontFamily: letterFonts[data.fontFamily],
+    lineSpacing: data.lineSpacing,
     closing:body && !hasClosing ? template.closing : "",
   };
 }
@@ -820,9 +823,9 @@ export function CoverLetterDocument({ template: original, data }) {
       className="cover-letter-document relative aspect-[210/297] w-full overflow-hidden bg-white"
       style={{
         containerType: "inline-size",
-        fontFamily: isSerif
+        fontFamily: template.fontFamily || (isSerif
           ? "Georgia, serif"
-          : "Arial, sans-serif",
+          : "Arial, sans-serif"),
       }}
     >
       <div

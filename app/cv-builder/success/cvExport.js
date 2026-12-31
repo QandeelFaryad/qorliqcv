@@ -12,9 +12,9 @@ function safeFileName(name) {
   return clean || "qorliq-cv";
 }
 
-export async function generatePDF({ cv, previewElement }) {
+export async function generatePDF({ cv, previewElement, saveFile = triggerDownload }) {
   const blob = await renderA4(previewElement, cv.fullName);
-  triggerDownload(blob, safeFileName(cv.fullName) + ".pdf");
+  await saveFile(blob, safeFileName(cv.fullName) + ".pdf");
   return { success: true, fileSize: (blob.size / 1024).toFixed(2) + " KB" };
 }
 

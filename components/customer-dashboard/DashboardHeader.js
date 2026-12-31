@@ -55,6 +55,11 @@ const pageDetails = {
       "View, edit, and manage your saved CVs.",
   },
 
+  "/dashboard/cover-letters": {
+    title: "My Cover Letters",
+    description: "View, edit, and manage your saved Cover Letters.",
+  },
+
   "/dashboard/templates": {
     title: "CV Templates",
     description:
@@ -834,6 +839,7 @@ export default function DashboardHeader({
      CURRENT PAGE
   ===================================================== */
 
+  const isLetterPage = pathname === "/dashboard/cover-letters";
   const currentPage = useMemo(() => {
     if (pageDetails[pathname]) {
       return pageDetails[pathname];
@@ -1250,7 +1256,7 @@ export default function DashboardHeader({
               className="hidden sm:block"
             >
               <Link
-                href="/cv-builder"
+                href={isLetterPage ? "/cover-letter" : "/cv-builder"}
                 className="
                   inline-flex
                   min-h-[44px]
@@ -1291,7 +1297,7 @@ export default function DashboardHeader({
                     color: buttonTextColor,
                   }}
                 >
-                  Create CV
+                  {isLetterPage ? "Create Cover Letter" : "Create CV"}
                 </span>
               </Link>
             </motion.div>
@@ -2136,7 +2142,7 @@ export default function DashboardHeader({
         "
       >
         <Link
-          href="/cv-builder"
+          href={isLetterPage ? "/cover-letter" : "/cv-builder"}
           className="
             flex
             min-h-[46px]
@@ -2181,7 +2187,7 @@ export default function DashboardHeader({
               color: buttonTextColor,
             }}
           >
-            Create New CV
+            {isLetterPage ? "Create New Cover Letter" : "Create New CV"}
           </span>
         </Link>
       </div>

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
+import { cvPaymentAccess, normalizeDate } from "@/lib/cvPaymentAccess";
 
 
 import bcrypt from "bcryptjs";
@@ -29,16 +30,6 @@ function json(data, status = 200) {
     status,
     headers: responseHeaders,
   });
-}
-
-function normalizeDate(value) {
-  if (!value) return null;
-
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toISOString();
 }
 
 export async function GET() {
@@ -109,49 +100,10 @@ export async function GET() {
       );
     }
 
-    const plan = String(user.plan || "free");
-    const subscriptionStatus = String(
-      user.subscriptionStatus || "inactive"
-    ).toLowerCase();
-
-    const oneTimeAccessStatus = String(
-      user.oneTimeAccessStatus || ""
-    ).toLowerCase();
-
-    const accessExpiresAt = normalizeDate(user.accessExpiresAt);
-    const subscriptionEndDate = normalizeDate(
-      user.subscriptionEndDate
-    );
-
-    const isOneTime = plan.toLowerCase() === "one-time";
-
-    const expiresAt = isOneTime
-      ? accessExpiresAt
-      : subscriptionEndDate || accessExpiresAt;
-
-    const hasFutureExpiry =
-      Boolean(expiresAt) &&
-      new Date(expiresAt).getTime() > Date.now();
-
-    const isExpired =
-      Boolean(expiresAt) &&
-      new Date(expiresAt).getTime() <= Date.now();
-
-    const activeStatuses = ["active", "trialing", "paid"];
-
-    const blockedOneTimeStatuses = [
-      "expired",
-      "revoked",
-      "refunded",
-      "failed",
-      "canceled",
-      "cancelled",
-    ];
-
-    const hasAccess = isOneTime
-      ? hasFutureExpiry &&
-        !blockedOneTimeStatuses.includes(oneTimeAccessStatus)
-      : activeStatuses.includes(subscriptionStatus) && !isExpired;
+    const {
+      plan, subscriptionStatus, oneTimeAccessStatus, accessExpiresAt, subscriptionEndDate,
+      isOneTime, expiresAt, isExpired, hasAccess,
+    } = cvPaymentAccess(user);
 
     const userData = {
       id: user._id.toString(),

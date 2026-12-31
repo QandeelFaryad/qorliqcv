@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { ArrowRight, ArrowUpRight, Check, FileText, Search, Sparkles, X, UploadCloud } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, FilePlus2, FileText, FileUp, Loader2, Search, Sparkles, X } from "lucide-react";
+import "@/components/cover-letter/letter-start.css";
 import { useRouter } from "next/navigation";
 import CVBuilderHeader from "@/components/CVBuilderHeader";
 import CVBuilderFooter from "@/components/CVBuilderFooter";
@@ -1556,391 +1557,84 @@ function OldCVPopup({ template, selectedColor, onClose }) {
      POPUP UI
   ========================================= */
 
+  const dialogRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
   return (
-    <motion.div
-      initial={{
-        opacity: 0,
-      }}
-      animate={{
-        opacity: 1,
-      }}
-      exit={{
-        opacity: 0,
-      }}
-      transition={{
-        duration: 0.2,
-      }}
-      className="
-        fixed
-        inset-0
-        z-[100001]
-        flex
-        items-center
-        justify-center
-        overflow-y-auto
-        bg-slate-950/65
-        px-3
-        py-4
-        backdrop-blur-sm
-        sm:px-4
-        sm:py-6
-      "
-      onMouseDown={(event) => {
-        if (
-          event.target === event.currentTarget &&
-          !actionLock.current &&
-          !busy
-        ) {
-          handleClose();
-        }
-      }}
-    >
-      <motion.div
-        initial={{
-          opacity: 0,
-          y: 18,
-          scale: 0.98,
-        }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          scale: 1,
-        }}
-        exit={{
-          opacity: 0,
-          y: 10,
-          scale: 0.98,
-        }}
-        transition={{
-          duration: 0.28,
-          ease: smoothEase,
-        }}
-        role="dialog"
-        aria-modal="true"
+    <div className="ql-start">
+      <dialog
+        ref={dialogRef}
+        className="ql-modal"
+        aria-labelledby="cv-start-title"
         aria-busy={busy}
-        aria-label={`Use ${template.name}`}
-        className="
-          w-full
-          max-w-[420px]
-          rounded-2xl
-          bg-white
-          p-4
-          text-slate-950
-          shadow-2xl
-          sm:max-w-2xl
-          sm:rounded-3xl
-          sm:p-7
-        "
+        onCancel={(event) => {
+          event.preventDefault();
+          handleClose();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) handleClose();
+        }}
       >
-        {/* =========================================
-            POPUP HEADER
-        ========================================= */}
-
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p
-              className="
-                text-[10px]
-                font-black
-                uppercase
-                tracking-[0.2em]
-                text-slate-400
-                sm:text-xs
-                sm:tracking-[0.25em]
-              "
+        <div className="ql-panel">
+          <header>
+            <span>{template.name}</span>
+            <button
+              type="button"
+              className="ql-icon"
+              aria-label="Close template selection"
+              onClick={handleClose}
+              disabled={busy}
             >
-              Selected Template
-            </p>
-
-            <h2
-              className="
-                mt-1
-                text-xl
-                font-black
-                leading-tight
-                sm:mt-2
-                sm:text-3xl
-              "
-            >
-              {template.name}
-            </h2>
-
-            <p
-              className="
-                mt-2
-                text-xs
-                leading-5
-                text-slate-500
-                sm:text-sm
-                sm:leading-6
-              "
-            >
-              Upload your old CV to prepare the new CV faster,
-              or start with the selected professional template.
-            </p>
-          </div>
-
-          {/* CLOSE BUTTON */}
-
+              <X size={20} />
+            </button>
+          </header>
+          <h2 id="cv-start-title">How would you like to start?</h2>
           <button
             type="button"
-            onClick={handleClose}
+            className="ql-option"
+            onClick={goEmptyCreate}
             disabled={busy}
-            aria-label="Close template selection"
-            className="
-              shrink-0
-              cursor-pointer
-              rounded-full
-              border
-              border-slate-200
-              px-3
-              py-1.5
-              text-sm
-              font-black
-              text-slate-500
-              transition
-              hover:bg-slate-50
-              disabled:cursor-not-allowed
-              disabled:opacity-40
-              sm:px-4
-              sm:py-2
-            "
+            aria-busy={opening}
           >
-            ×
+            <FilePlus2 />
+            <span>
+              <strong>{opening ? "Opening..." : "Start from Scratch"}</strong>
+              <small>Write your CV in a blank template.</small>
+            </span>
+            {opening ? <Loader2 className="animate-spin" /> : <ArrowRight />}
+          </button>
+          <input
+            hidden
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt"
+            onChange={handleOldCVUpload}
+            disabled={busy}
+          />
+          <button
+            type="button"
+            className="ql-option"
+            onClick={handleFilePicker}
+            disabled={busy}
+            aria-busy={uploading}
+          >
+            <FileUp />
+            <span className="min-w-0">
+              <strong>{uploading ? "Reading CV..." : "Start from Existing"}</strong>
+              <small className="wrap-anywhere" aria-live="polite">
+                {uploadedFileName || "Upload your CV as a PDF, DOC, DOCX or TXT file."}
+              </small>
+            </span>
+            {uploading ? <Loader2 className="animate-spin" /> : <ArrowRight />}
           </button>
         </div>
-
-        {/* =========================================
-            TEMPLATE OPTIONS
-        ========================================= */}
-
-        <div
-          className="
-            mt-5
-            grid
-            gap-3
-            sm:mt-8
-            sm:grid-cols-2
-            sm:gap-4
-          "
-        >
-          {/* =========================================
-              UPLOAD OLD CV
-          ========================================= */}
-
-          <div
-            className="
-              rounded-2xl
-              border
-              border-slate-200
-              bg-slate-50
-              p-4
-              sm:p-5
-            "
-          >
-            <h3 className="text-lg font-black sm:text-xl">
-              Yes, I have old CV
-            </h3>
-
-            <p
-              className="
-                mt-2
-                text-xs
-                leading-5
-                text-slate-500
-                sm:text-sm
-                sm:leading-6
-              "
-            >
-              Upload PDF, DOC, DOCX or TXT. Your details will be
-              extracted and prepared inside the selected template.
-            </p>
-
-            {/* HIDDEN FILE INPUT */}
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.txt"
-              onChange={handleOldCVUpload}
-              disabled={busy}
-              className="hidden"
-            />
-
-            {/* PROTECTED UPLOAD BUTTON */}
-
-            <button
-              type="button"
-              onClick={handleFilePicker}
-              disabled={busy}
-              aria-busy={uploading}
-              className="
-                mt-4
-                flex
-                w-full
-                select-none
-                touch-manipulation
-                cursor-pointer
-                items-center
-                justify-center
-                gap-2
-                rounded-full
-                bg-slate-900
-                px-4
-                py-3
-                text-center
-                text-[11px]
-                font-black
-                uppercase
-                tracking-widest
-                text-white
-                transition-all
-                duration-200
-                enabled:hover:bg-slate-700
-                enabled:active:scale-[0.98]
-                disabled:cursor-not-allowed
-                disabled:opacity-60
-                sm:mt-5
-                sm:px-5
-                sm:text-xs
-              "
-            >
-              {uploading && (
-                <span
-                  aria-hidden="true"
-                  className="
-                    h-4
-                    w-4
-                    shrink-0
-                    animate-spin
-                    rounded-full
-                    border-2
-                    border-white/30
-                    border-t-white
-                  "
-                />
-              )}
-
-              {uploading
-                ? "Reading CV..."
-                : "Upload Old CV"}
-            </button>
-
-            {/* SELECTED FILE NAME */}
-
-            {uploadedFileName && (
-              <p
-                aria-live="polite"
-                className="
-                  mt-3
-                  break-words
-                  text-[11px]
-                  font-semibold
-                  text-slate-500
-                  sm:text-xs
-                "
-              >
-                {uploading ? "Reading" : "Uploaded"}:{" "}
-                {uploadedFileName}
-              </p>
-            )}
-          </div>
-
-          {/* =========================================
-              START EMPTY TEMPLATE
-          ========================================= */}
-
-          <div
-            className="
-              rounded-2xl
-              border
-              border-slate-200
-              bg-white
-              p-4
-              sm:p-5
-            "
-          >
-            <h3 className="text-lg font-black sm:text-xl">
-              No, start empty
-            </h3>
-
-            <p
-              className="
-                mt-2
-                text-xs
-                leading-5
-                text-slate-500
-                sm:text-sm
-                sm:leading-6
-              "
-            >
-              Open the selected CV template with an empty form
-              and fill your details manually.
-            </p>
-
-            {/* PROTECTED OPEN TEMPLATE BUTTON */}
-
-            <button
-              type="button"
-              onClick={goEmptyCreate}
-              disabled={busy}
-              aria-busy={opening}
-              className="
-                mt-4
-                flex
-                w-full
-                select-none
-                touch-manipulation
-                cursor-pointer
-                items-center
-                justify-center
-                gap-2
-                rounded-full
-                border
-                border-slate-200
-                bg-white
-                px-4
-                py-3
-                text-[11px]
-                font-black
-                uppercase
-                tracking-widest
-                text-slate-950
-                transition-all
-                duration-200
-                enabled:hover:bg-slate-50
-                enabled:active:scale-[0.98]
-                disabled:cursor-not-allowed
-                disabled:opacity-60
-                sm:mt-5
-                sm:px-5
-                sm:text-xs
-              "
-            >
-              {opening && (
-                <span
-                  aria-hidden="true"
-                  className="
-                    h-4
-                    w-4
-                    shrink-0
-                    animate-spin
-                    rounded-full
-                    border-2
-                    border-slate-300
-                    border-t-slate-900
-                  "
-                />
-              )}
-
-              {opening
-                ? "Opening..."
-                : "Open Template"}
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
+      </dialog>
+    </div>
   );
 }
 

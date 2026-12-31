@@ -190,6 +190,7 @@ export async function POST(req) {
       await stripe.paymentIntents.retrieve(paymentIntentId);
 
     const metadata = paymentIntent.metadata || {};
+    if (metadata.serviceId === "cover-letter") return jsonError("Invalid CV purchase.", 403);
 
     const serviceId =
       cleanText(metadata.serviceId) || "cv-builder";

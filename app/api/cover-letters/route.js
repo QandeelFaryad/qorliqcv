@@ -1,11 +1,49 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { connectDB } from "@/lib/mongodb";
-import CoverLetter from "@/models/CoverLetter";
+import { COVER_LETTER_TEMPLATES } from "@/components/cover-letter/CoverLetterDocument";
+import { scheduleCoverLetter } from "@/lib/scheduleCoverLetter";
+import { letterFonts, lineSpacing } from "@/lib/letterFormatting";
+import CoverLetter, { ensureLetterIndexes } from "@/models/CoverLetter";
 
 export const runtime = "nodejs";
 const fail = (error, status) => Response.json({error}, {status});
-let indexes;
+
+export async function GET() {
+  try {
+    const session = await getServerSession(authOptions);
+    const userId = session?.user?.id;
+    if (!userId) return fail("Please log in to view your Cover Letters.", 401);
+    await connectDB();
+    const saved = await CoverLetter.find({ userId })
+      .select({
+        templateId: 1, jobTitle: 1, companyName: 1, firstName: 1, lastName: 1,
+        createdAt: 1, updatedAt: 1,
+        hasBody: { $ne: [{ $ifNull: ["$body", ""] }, ""] },
+      })
+      .sort({ updatedAt: -1, _id: -1 })
+      .lean();
+
+    const letters = saved.map(letter => {
+      const position = [letter.jobTitle, letter.companyName].filter(Boolean).join(" - ");
+      const author = [letter.firstName, letter.lastName].filter(Boolean).join(" ");
+      const template = COVER_LETTER_TEMPLATES.find(item => item.id === letter.templateId);
+      return {
+        id: String(letter._id),
+        title: position || author || "Untitled Cover Letter",
+        templateName: template?.name || letter.templateId,
+        status: letter.hasBody ? "completed" : "draft",
+        createdAt: letter.createdAt,
+        updatedAt: letter.updatedAt,
+      };
+    });
+    return Response.json({ success: true, letters }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch {
+    return fail("Unable to load your Cover Letters.", 500);
+  }
+}
 
 export async function POST(req) {
   try {
@@ -28,19 +66,45 @@ export async function POST(req) {
       if (typeof value !== "string" || value.length > limit) return fail("Invalid field: " + key, 400);
       data[key] = value;
     }
+    if (fields.fontFamily !== undefined) {
+      if (typeof fields.fontFamily !== "string" ||
+          (fields.fontFamily !== "" && !Object.hasOwn(letterFonts, fields.fontFamily)))
+        return fail("Invalid font.", 400);
+      data.fontFamily = fields.fontFamily;
+    }
+    if (fields.lineSpacing !== undefined) {
+      const value = fields.lineSpacing;
+      if (!Number.isFinite(value) || value < lineSpacing.min || value > lineSpacing.max)
+        return fail("Invalid line spacing.", 400);
+      data.lineSpacing = value;
+    }
     // Store editor markup as untrusted data only. Never inject it into a page without sanitizing.
     if (!data.templateId.trim()) return fail("Choose a template.", 400);
     await connectDB();
-    indexes ??= CoverLetter.createIndexes().catch(error => { indexes = null; throw error; });
-    await indexes;
+    await ensureLetterIndexes();
     const doc = revision === 0
-      ? await CoverLetter.create({ ...data, userId, draftKey, revision: 1 })
+      ? await CoverLetter.create({ ...data, userId, draftKey, revision: 1 }).catch(async error => {
+          // A lost response may leave a completed save on the server.
+          if (error.code !== 11000) throw error;
+          const saved = await CoverLetter.findOne({ userId, draftKey, revision: 1, ...data })
+            .select("_id revision createdAt notificationScheduledAt").lean();
+          if (!saved) throw error;
+          return saved;
+        })
       : await CoverLetter.findOneAndUpdate(
-          { userId, draftKey, revision, isdownload: false },
+          { userId, draftKey, revision },
           { $set: data, $inc: { revision: 1 } },
           { new: true, runValidators: true }
         );
     if (!doc) return fail("This letter is unavailable or has changed.", 409);
+    if (revision === 0 && !doc.notificationScheduledAt) {
+      try {
+        await scheduleCoverLetter(doc);
+      } catch (error) {
+        // The recovery job can pick up the saved record if the queue is offline.
+        console.error("Cover Letter scheduling failed", String(doc._id), error.name);
+      }
+    }
     return Response.json({ id: doc._id, revision: doc.revision, saved: true });
   } catch (error) {
     if (error.code === 11000) return fail("This draft already exists.", 409);

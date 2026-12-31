@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import DownloadPDF, { DownloadProvider } from "@/app/cv-builder/success/DownloadPDF";
+import CVTemplateRenderer from "@/app/cv-builder/success/CVTemplateRenderer";
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 
@@ -1070,6 +1072,32 @@ function CVRow({
         <CVStatus status={cv.status} />
 
         <div className="flex items-center gap-2">
+          <DownloadPDF
+            cvId={cv.id}
+            title="Download PDF"
+            aria-label={`Download ${cv.name} as PDF`}
+            className="
+              inline-flex
+              h-9
+              w-9
+              items-center
+              justify-center
+              rounded-[9px]
+              border
+              border-[var(--qd-border)]
+              text-[var(--qd-text-secondary)]
+              transition-colors
+              duration-200
+              hover:border-[var(--qd-border-strong)]
+              hover:bg-[var(--qd-surface)]
+              hover:text-[var(--qd-text-primary)]
+              focus-visible:outline-2
+              focus-visible:outline-[var(--qd-accent)]
+            "
+          >
+            <Download size={16} strokeWidth={1.8} />
+          </DownloadPDF>
+
           {/* PREVIEW */}
 
           <Link
@@ -3373,12 +3401,14 @@ export default function DashboardPage() {
               }}
               className="min-w-0"
             >
-              <RecentCVsPanel
-                recentCVs={recentCVs}
-                loading={loading}
-                error={errors.cvs}
-                onRetry={retry}
-              />
+              <DownloadProvider dashboard renderPreview={cv => <CVTemplateRenderer cv={cv} />}>
+                <RecentCVsPanel
+                  recentCVs={recentCVs}
+                  loading={loading}
+                  error={errors.cvs}
+                  onRetry={retry}
+                />
+              </DownloadProvider>
             </motion.div>
 
             {/* RIGHT: SUBSCRIPTION */}

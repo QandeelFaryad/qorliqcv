@@ -11,6 +11,7 @@ import {
 
 import { createPortal, flushSync } from "react-dom";
 
+import { triggerDownload } from "./downloadUtils";
 import DownloadNotification from "./DownloadNotification";
 
 import {
@@ -46,7 +47,7 @@ const DOWNLOAD_FORMATS = {
    VERIFY USER ACCESS
 ========================================= */
 
-async function verifyDownloadAccess() {
+async function verifyDownloadAccess(dashboard) {
   const response = await fetch(
     "/api/user/access?service=cv-builder",
     {
@@ -64,6 +65,13 @@ async function verifyDownloadAccess() {
         data.message ||
         "Unable to verify your account access."
     );
+  }
+
+  if (dashboard && (!data.hasAccess || data.paymentStatus !== "paid" || !(data.downloadLimit > 0) ||
+      (data.downloadUsed ?? 0) !== 0)) {
+    throw Object.assign(new Error("A valid, unused CV payment is required to download."), {
+      code: "DOWNLOAD_LIMIT_REACHED",
+    });
   }
 
   const active =
@@ -333,6 +341,7 @@ export function DownloadProvider({
   cvRef,
   hasAccess,
   renderPreview,
+  dashboard = false,
   children,
 }) {
   const lock = useRef(false);
@@ -373,6 +382,7 @@ export function DownloadProvider({
     lock.current = true;
 
     let started = false;
+    let claim;
     let currentCVId = null;
     let selectedCV = null;
 
@@ -426,7 +436,6 @@ export function DownloadProvider({
       }
 
       const apiFormat = DOWNLOAD_FORMATS[format];
-
       /* =========================================
          INTERNET CONNECTION
       ========================================= */
@@ -471,8 +480,20 @@ export function DownloadProvider({
         Boolean(cv) &&
         String(providerCVId || queryCVId) === currentCVId;
 
-      if (!useExistingPreview || hasAccess !== true) {
-        await verifyDownloadAccess();
+      if (dashboard || !useExistingPreview || hasAccess !== true) {
+        await verifyDownloadAccess(dashboard);
+      }
+
+      // Use the native picker while the click is still active.
+      let handle;
+      if (dashboard && format === "pdf" && window.showSaveFilePicker && navigator.userActivation?.isActive) {
+        try {
+          handle = await window.showSaveFilePicker({
+            suggestedName: "CV.pdf", types: [{ accept: { "application/pdf": [".pdf"] } }],
+          });
+        } catch (error) {
+          if (error.name !== "SecurityError") throw error;
+        }
       }
 
       /* =========================================
@@ -573,10 +594,15 @@ export function DownloadProvider({
 
       stage("authorizing");
 
-      await downloadRequest("PUT", {
+      const authorization = await downloadRequest("PUT", {
         cvId: currentCVId,
         format: apiFormat,
+        ...(dashboard && { action: "reserve" }),
       });
+      if (dashboard) {
+        if (!authorization.token) throw new Error("Unable to reserve the download.");
+        claim = { cvId: currentCVId, token: authorization.token };
+      }
 
       /* =========================================
          GENERATE PDF OR WORD
@@ -587,6 +613,19 @@ export function DownloadProvider({
       const result = await generate({
         cv: selectedCV,
         previewElement,
+        ...(dashboard && { saveFile: async (blob, filename) => {
+          if (!handle) return triggerDownload(blob, filename);
+          const stream = await handle.createWritable();
+          try {
+            await stream.write(blob);
+            await stream.close();
+            const saved = await handle.getFile();
+            if (!blob.size || saved.size !== blob.size) throw new Error("Incomplete PDF save.");
+          } catch (error) {
+            await stream.abort().catch(() => {});
+            throw error;
+          }
+        } }),
       });
 
       if (!result?.success) {
@@ -596,6 +635,10 @@ export function DownloadProvider({
       }
 
       started = true;
+      if (claim) {
+        await downloadRequest("PUT", { ...claim, action: "complete" });
+        claim = null;
+      }
 
       /* =========================================
          SAVE DOWNLOAD HISTORY
@@ -623,7 +666,10 @@ export function DownloadProvider({
          DOWNLOAD ERROR HANDLING
       ========================================= */
 
-      if (started) {
+      if (error.name === "AbortError" && dashboard) return;
+      if (started && claim) {
+        notify("File received. Could not confirm the download. Please refresh your dashboard.", "warning");
+      } else if (started) {
         notify(
           `${label} download started, but history could not be saved. ${
             error.message || "Please try again later."
@@ -658,6 +704,9 @@ export function DownloadProvider({
          CLEANUP
       ========================================= */
 
+      if (claim && !started) {
+        await downloadRequest("PUT", { ...claim, action: "cancel" }).catch(() => {});
+      }
       lock.current = false;
 
       if (mounted.current) {
@@ -672,6 +721,7 @@ export function DownloadProvider({
       value={{
         operation,
         download,
+        dashboard,
       }}
     >
       {children}
@@ -747,7 +797,7 @@ function DownloadButton({
     );
   }
 
-  const { operation, download } = context;
+  const { operation, download, dashboard } = context;
 
   const busy = Boolean(operation);
 
@@ -837,7 +887,7 @@ function DownloadButton({
       }}
       className={className || defaultClassName}
     >
-      {active ? (
+      {active && !dashboard ? (
         <>
           <LoaderCircle
             size={17}

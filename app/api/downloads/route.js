@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { cvPaymentAccess } from "@/lib/cvPaymentAccess";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
@@ -206,6 +208,53 @@ export async function GET() {
 
 
 
+const accessFields = [
+  "updatedAt", "plan", "subscriptionStatus", "oneTimeAccessStatus", "paymentStatus", "lastPaymentStatus",
+  "subscriptionEndDate", "accessExpiresAt", "downloadLimit", "downloadUsed",
+  "stripePaymentIntentId", "stripeSubscriptionId",
+].join(" ");
+
+function requireDashboardAccess(user) {
+  const { plan, hasAccess } = cvPaymentAccess(user);
+  if (!hasAccess || plan.toLowerCase() === "free" ||
+      user.paymentStatus !== "paid" || ["failed", "refunded", "revoked"].includes(user.lastPaymentStatus)) {
+    throw Object.assign(new Error("A valid CV payment is required."), { status: 403 });
+  }
+  if (!(user.downloadLimit > 0) || (user.downloadUsed ?? 0) !== 0) {
+    throw Object.assign(new Error("This download has already been used."), {
+      code: "DOWNLOAD_LIMIT_REACHED", status: 403,
+    });
+  }
+}
+
+const noReservation = () => ({ $or: [
+  { "dashboardCVDownload.token": null },
+  { "dashboardCVDownload.expiresAt": { $lte: new Date() } },
+] });
+
+async function reserveDashboardDownload(userId, cvId) {
+  const user = await User.findById(userId).select(accessFields).lean();
+  if (!user) return NextResponse.json({ success: false, message: "Account unavailable." }, { status: 404 });
+  requireDashboardAccess(user);
+  if (!await CV.exists({ _id: cvId, user: userId }))
+    return NextResponse.json({ success: false, message: "CV not found." }, { status: 404 });
+
+  // Claim the unused slot before file handoff. Only the matching receipt can spend it.
+  const token = randomUUID();
+  const result = await User.updateOne({
+    _id: userId, downloadUsed: { $in: [0, null] }, downloadLimit: { $gt: 0 },
+    updatedAt: user.updatedAt, ...noReservation(),
+  }, {
+    $set: { dashboardCVDownload: {
+      token, cvId, expiresAt: new Date(Date.now() + 5 * 60_000),
+      paymentId: user.stripePaymentIntentId || user.stripeSubscriptionId || "",
+    } },
+  }, { timestamps: false });
+  if (!result.modifiedCount)
+    return NextResponse.json({ success: false, message: "Another download is in progress or your access changed." }, { status: 409 });
+  return NextResponse.json({ success: true, token }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
 export async function PUT(request) {
   try {
     const session = await getServerSession(authOptions);
@@ -243,13 +292,27 @@ export async function PUT(request) {
 
     await connectDB();
 
+    const { action, token } = body;
+    if (action === "reserve") return await reserveDashboardDownload(userId, cvId);
+    const confirming = action === "complete";
+    if (action !== undefined && (!["complete", "cancel"].includes(action) ||
+        typeof token !== "string" || !/^[a-f0-9-]{36}$/i.test(token)))
+      return NextResponse.json({ success: false, message: "Invalid transfer." }, { status: 400 });
+
+    const claim = { "dashboardCVDownload.token": token, "dashboardCVDownload.cvId": cvId };
+    if (action === "cancel") {
+      await User.updateOne({ _id: userId, ...claim },
+        { $unset: { dashboardCVDownload: 1 } }, { timestamps: false });
+      return NextResponse.json({ success: true });
+    }
+
     const dbSession = await mongoose.startSession();
     let result;
 
     try {
       await dbSession.withTransaction(async () => {
         const user = await User.findById(userId)
-          .select("downloadLimit downloadUsed")
+          .select(accessFields)
           .session(dbSession);
 
         if (!user) {
@@ -258,6 +321,7 @@ export async function PUT(request) {
           throw error;
         }
 
+        if (confirming) requireDashboardAccess(user);
         const downloadLimit = user.downloadLimit ?? 0;
         const downloadUsed = user.downloadUsed ?? 0;
 
@@ -299,6 +363,12 @@ export async function PUT(request) {
         const updatedUser = await User.findOneAndUpdate(
           {
             _id: userId,
+            ...(confirming ? {
+              ...claim,
+              "dashboardCVDownload.paymentId": user.stripePaymentIntentId || user.stripeSubscriptionId || "",
+              "dashboardCVDownload.expiresAt": { $gt: new Date() },
+              downloadUsed: { $in: [0, null] },
+            } : noReservation()),
             $expr: {
               $lt: [
                 { $ifNull: ["$downloadUsed", 0] },
@@ -307,7 +377,9 @@ export async function PUT(request) {
             },
           },
           {
-            $inc: { downloadUsed: 1 },
+            ...(confirming
+              ? { $set: { downloadUsed: 1 }, $unset: { dashboardCVDownload: 1 } }
+              : { $inc: { downloadUsed: 1 } }),
           },
           {
             new: true,
@@ -356,10 +428,10 @@ export async function PUT(request) {
       );
     }
 
-    if (error?.status === 404) {
+    if (error?.status === 404 || error?.status === 403) {
       return NextResponse.json(
         { success: false, message: error.message },
-        { status: 404 }
+        { status: error.status }
       );
     }
 

@@ -1354,6 +1354,12 @@ export async function POST(req) {
       }
     );
 
+    // Cover letters verify their own stored intent. Never touch CV access or invoices.
+    if (event.type.startsWith("payment_intent.") &&
+        event.data.object.metadata?.serviceId === "cover-letter") {
+      return Response.json({ received: true });
+    }
+
     switch (event.type) {
       case "customer.subscription.created":
       case "customer.subscription.updated": {

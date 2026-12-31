@@ -1,14 +1,35 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 
-export function useLetterBackend({ root, template, data, setValues, formattedNodes, setAuth, setNotice }) {
-  const draft = useRef({ key: "", revision: 0, pending: false });
+export function useLetterBackend({ root, template, data, initialLetter, setValues, formattedNodes, setAuth, setNotice }) {
+  const draft = useRef({
+    key: initialLetter?.draftKey || "",
+    revision: initialLetter?.revision || 0,
+    pending: false,
+  });
   const [busy, setBusy] = useState("");
-  const [saved, setSaved] = useState("");
+  const router = useRouter();
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  useLayoutEffect(() => {
+    if (!initialLetter) return;
+    const editor = root.current.querySelector(".cl-body");
+    if (initialLetter.bodyHtml) {
+      const source = document.createElement("template");
+      source.innerHTML = initialLetter.bodyHtml;
+      editor.replaceChildren(...formattedNodes(source.content, true).filter(node => node !== null));
+    } else {
+      editor.innerText = initialLetter.body || "";
+    }
+    const formattedBody = formattedNodes(editor);
+    setValues(prev => ({ ...prev, formattedBody }));
+  }, [initialLetter, root, formattedNodes, setValues]);
 
   // Consume the generated fields once. The original CV is never placed in storage.
   useLayoutEffect(() => {
+    if (initialLetter) return;
     const url = new URL(window.location.href);
     const token = url.searchParams.get("import");
     if (!token || !/^[a-f0-9-]{36}$/i.test(token)) return;
@@ -37,19 +58,26 @@ export function useLetterBackend({ root, template, data, setValues, formattedNod
       url.searchParams.delete("import");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
-  }, [root, template?.id, setValues, setNotice, formattedNodes]);
+  }, [initialLetter, root, template?.id, setValues, setNotice, formattedNodes]);
 
-  async function save() {
+  async function save(action) {
     const state = draft.current;
     if (state.pending) return;
+    if (!navigator.onLine) {
+      setNotice("You are offline. Reconnect and try saving again.");
+      return;
+    }
     state.pending = true;
-    setBusy("save");
-    setSaved("");
+    setBusy(action);
     setNotice("");
     try {
+      if (initialLetter && (!state.key || !state.revision)) {
+        throw new Error("Please reopen the saved letter before editing.");
+      }
       state.key ||= crypto.randomUUID();
       const response = await fetch("/api/cover-letters", {
         method: "POST",
+        signal: AbortSignal.timeout(30000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "save", draftKey: state.key, revision: state.revision,
@@ -57,16 +85,32 @@ export function useLetterBackend({ root, template, data, setValues, formattedNod
             bodyHtml: root.current.querySelector(".cl-body")?.innerHTML || "" }
         })
       });
-      if (response.status === 401) { state.resume = "save"; setAuth(true); return; }
+      if (response.status === 401) { state.resume = action; setAuth(true); return; }
       const result = await response.json();
-      if (!response.ok || !result.saved) throw new Error(result.error || "Could not save.");
+      if (!response.ok || !result.saved || !result.id) throw new Error(result.error || "Could not save.");
       state.revision = result.revision;
-      setSaved("Saved");
+      const url = "/cover-letter/preview/" + encodeURIComponent(result.id);
+      state.redirecting = url;
+      setPreviewUrl(url);
+      if (navigator.onLine) {
+        if (initialLetter) router.replace(url);
+        else router.push(url);
+      }
     } catch (error) {
-      setNotice(error.message || "Could not save.");
+      if (state.redirecting) {
+        window.location.assign(state.redirecting);
+        return;
+      }
+      const connectionError = !navigator.onLine || error instanceof TypeError ||
+        error.name === "TimeoutError" || error.name === "SyntaxError";
+      setNotice(connectionError
+        ? "Could not confirm the save. Check your internet connection and try again."
+        : error.message || "Could not save.");
     } finally {
-      state.pending = false;
-      setBusy("");
+      if (!state.redirecting) {
+        state.pending = false;
+        setBusy("");
+      }
     }
   }
 
@@ -109,7 +153,6 @@ export function useLetterBackend({ root, template, data, setValues, formattedNod
       editor.replaceChildren(...paragraphs);
       const formattedBody = formattedNodes(editor);
       setValues(prev => ({...prev, body:result.body, formattedBody}));
-      setSaved("");
       setNotice("AI draft ready. Select Save to store it.");
     } catch (error) {
       setNotice(error.message || "Could not generate your letter.");
@@ -123,8 +166,8 @@ export function useLetterBackend({ root, template, data, setValues, formattedNod
     setAuth(false);
     const resume = draft.current.resume;
     draft.current.resume = "";
-    return resume === "ai" ? generate(true) : save();
+    return resume === "ai" ? generate(true) : save(resume || "save");
   }
 
-  return {save, generate:()=>generate(false), afterLogin, busy, saved, dirty:()=>setSaved("")};
+  return {save, generate:()=>generate(false), afterLogin, busy, previewUrl};
 }

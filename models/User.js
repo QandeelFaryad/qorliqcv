@@ -243,6 +243,14 @@ downloadUsed: {
   min: 0,
 },
 
+    // A short-lived claim prevents two dashboard tabs using the same download.
+    dashboardCVDownload: {
+      token: { type: String, select: false },
+      paymentId: { type: String, select: false },
+      cvId: mongoose.Schema.Types.ObjectId,
+      expiresAt: Date,
+    },
+
     
   
 

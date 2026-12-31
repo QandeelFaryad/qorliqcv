@@ -9,6 +9,7 @@ import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   FileText,
+  Mail,
   PlusCircle,
   Download,
   CreditCard,
@@ -48,6 +49,11 @@ const navigationItems = [
     name: "My CVs",
     href: "/dashboard/cvs",
     icon: FileText,
+  },
+  {
+    name: "My Cover Letters",
+    href: "/dashboard/cover-letters",
+    icon: Mail,
   },
   {
     name: "Create New CV",

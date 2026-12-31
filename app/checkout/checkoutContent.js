@@ -12,6 +12,7 @@ import {
   AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2,
   CreditCard, LoaderCircle, LockKeyhole, ShieldCheck, X,
 } from "lucide-react";
+import { letterCheckout, letterPlan } from "@/lib/letterPlan";
 import { pricingPlans } from "@/lib/pricingPlans";
 import PricingHeader from "@/components/pricing/PricingHeader";
 import CVBuilderFooter from "@/components/CVBuilderFooter";
@@ -120,7 +121,7 @@ function TopNotification({ notice, onDismiss }) {
   );
 }
 
-function PaymentSuccessDialog({ onContinue }) {
+function PaymentSuccessDialog({ onContinue, isLetter }) {
   const reduceMotion = useReducedMotion();
   // The dialog is only mounted after verified payment, so this responsive
   // initial state does not cause an SSR hydration mismatch.
@@ -186,7 +187,7 @@ function PaymentSuccessDialog({ onContinue }) {
           Payment Successful!
         </h2>
         <p id="payment-success-description" className="mt-3 text-[14px] leading-7 text-text-secondary">
-          Your purchase is complete. You're all set to create your professional CV.
+          {isLetter ? "Your cover letter is ready for one download." : "Your purchase is complete. You're all set to create your professional CV."}
         </p>
         <button
           ref={continueRef}
@@ -197,7 +198,7 @@ function PaymentSuccessDialog({ onContinue }) {
           Continue <ArrowRight size={17} />
         </button>
         <p className="mt-4 text-[11px] text-text-muted">
-          Payment verified. Your CV access has been confirmed.
+          Payment verified. {isLetter ? "Continue to your cover letter preview." : "Your CV access has been confirmed."}
         </p>
       </motion.div>
     </div>
@@ -261,22 +262,40 @@ function OrderSummary({ plan, isSubscription }) {
         ))}
       </div>
       <div className="mt-6 flex items-center gap-2 rounded-xl bg-background-soft px-3 py-3 text-[12px] text-text-secondary"><ShieldCheck size={17} className="shrink-0 text-accent" /> Secure checkout powered by Stripe</div>
-      <Link href="/pricing" className="mt-5 inline-flex items-center gap-2 text-[12px] font-semibold text-text-secondary hover:text-text-primary"><ArrowLeft size={15} /> Change plan</Link>
+      {plan.serviceId !== "cover-letter" && <Link href="/pricing" className="mt-5 inline-flex items-center gap-2 text-[12px] font-semibold text-text-secondary hover:text-text-primary"><ArrowLeft size={15} /> Change plan</Link>}
     </motion.aside>
   );
 }
 
+async function letterPayment(letterId, order, action, signal) {
+  const response = await fetch("/api/cover-letters/" + encodeURIComponent(letterId) + "/payment", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ order, action }), signal,
+  });
+  const result = await response.json();
+  if (!response.ok || !result.success) throw new Error(result.error || "Unable to verify the payment.");
+  return result;
+}
+
 export default function CheckoutContent() {
+  const params = useSearchParams();
+  return <Checkout key={params.has("letterId") || params.has("order") ? params.toString() : "cv"} />;
+}
+
+function Checkout() {
   preconnect("https://js.stripe.com");
   preconnect("https://api.stripe.com", { crossOrigin: "anonymous" });
   const reduceMotion = useReducedMotion();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status, data: session } = useSession();
-  const planId = searchParams.get("plan") || "";
+  const letterId = searchParams.get("letterId") || "";
+  const order = searchParams.get("order") || "";
+  const isLetter = searchParams.has("letterId") || searchParams.has("order");
+  const planId = isLetter ? letterPlan.id : searchParams.get("plan") || "";
   const cvId = searchParams.get("cvId") || "";
   const template = searchParams.get("template") || "";
-  const selectedPlan = useMemo(() => pricingPlans.find((plan) => plan.id === planId && (plan.serviceId || "cv-builder") === "cv-builder"), [planId]);
+  const selectedPlan = useMemo(() => isLetter ? letterPlan : pricingPlans.find((plan) => plan.id === planId && (plan.serviceId || "cv-builder") === "cv-builder"), [planId, isLetter]);
   const isSubscription = selectedPlan?.type === "subscription";
   const userEmail = session?.user?.email || "";
 
@@ -304,12 +323,13 @@ export default function CheckoutContent() {
   }, []);
 
   const backToLogin = useMemo(() => {
+    if (isLetter) return "/login?callbackUrl=" + encodeURIComponent(letterCheckout(letterId, order));
     const callback = new URLSearchParams();
     callback.set("plan", planId);
     if (cvId) callback.set("cvId", cvId);
     if (template) callback.set("template", template);
     return `/login?callbackUrl=${encodeURIComponent(`/checkout?${callback}`)}`;
-  }, [planId, cvId, template]);
+  }, [planId, cvId, template, isLetter, letterId, order]);
 
   useEffect(() => {
     if (status === "unauthenticated" && selectedPlan) router.replace(backToLogin);
@@ -337,13 +357,13 @@ export default function CheckoutContent() {
         if (error.name !== "AbortError") console.warn("Billing details could not be prefetched", error);
       }
     };
-    loadBilling();
+    if (!isLetter) loadBilling();
     return () => controller.abort();
-  }, [status, userEmail]);
+  }, [status, userEmail, isLetter]);
 
   // Next dev compiles each API on first request. OPTIONS runs no payment POST.
   useEffect(() => {
-    if (process.env.NODE_ENV !== "development" || status !== "authenticated" || !selectedPlan) return;
+    if (isLetter || process.env.NODE_ENV !== "development" || status !== "authenticated" || !selectedPlan) return;
     const timer = setTimeout(() => {
       for (const path of ["/api/checkout/create-intent", isSubscription
         ? "/api/stripe/sync-subscription" : "/api/stripe/verify-one-time"]) {
@@ -351,7 +371,7 @@ export default function CheckoutContent() {
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [status, selectedPlan, isSubscription]);
+  }, [status, selectedPlan, isSubscription, isLetter]);
 
   // Deferred Stripe Elements: render payment methods immediately, without
   // creating a PaymentIntent or subscription before the billing form is ready.
@@ -403,8 +423,35 @@ export default function CheckoutContent() {
   const markSuccess = useCallback((intentId) => {
     if (verified) return;
     setVerified(true);
-    setSuccessUrl(paymentSuccessUrl({ cvId, template, planId, intentId }));
-  }, [verified, cvId, template, planId]);
+    setSuccessUrl(isLetter ? "/cover-letter/preview/" + encodeURIComponent(letterId) : paymentSuccessUrl({ cvId, template, planId, intentId }));
+  }, [verified, cvId, template, planId, isLetter, letterId]);
+
+  const [checkingLetter, setCheckingLetter] = useState(isLetter);
+  const [confirmation, setConfirmation] = useState(0);
+  // Also verify on Stripe redirect, reload and recovery from an interrupted checkout.
+  useEffect(() => {
+    if (!isLetter || verified || status !== "authenticated") return;
+    const controller = new AbortController();
+    let timer;
+    let attempts = 0;
+    async function verify() {
+      try {
+        const result = await letterPayment(letterId, order, "verify", controller.signal);
+        if (controller.signal.aborted) return;
+        if (result.paid) return markSuccess();
+        if (result.pending || confirmation) {
+          if (++attempts < 20) timer = setTimeout(verify, 3000);
+          else notify("Payment is still pending. Refresh to check again before paying.");
+          return;
+        }
+        setCheckingLetter(false);
+      } catch (error) {
+        if (!controller.signal.aborted) notify(error.message || "Unable to check payment. Please refresh.");
+      }
+    }
+    verify();
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [confirmation, isLetter, letterId, order, status, verified, markSuccess, notify]);
 
   const continueAfterPayment = useCallback(() => {
     if (successUrl) router.replace(successUrl);
@@ -488,7 +535,7 @@ export default function CheckoutContent() {
         }
       `}</style>
       <TopNotification key={notice?.id || "empty"} notice={notice} onDismiss={dismissNotice} />
-      {verified && successUrl && <PaymentSuccessDialog onContinue={continueAfterPayment} />}
+      {verified && successUrl && <PaymentSuccessDialog isLetter={isLetter} onContinue={continueAfterPayment} />}
       <div className="mx-auto w-full max-w-[1140px] px-3 pb-8 pt-5 sm:px-6 sm:pb-12 sm:pt-7 lg:px-8 lg:pt-8">
         {!selectedPlan ? (
           <div className="mx-auto max-w-lg rounded-2xl border border-border bg-surface p-8 text-center">
@@ -502,7 +549,7 @@ export default function CheckoutContent() {
             <motion.div initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] }} className="mb-5 sm:mb-6">
               <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-text-muted"><LockKeyhole size={14} className="text-[#061747] dark:text-accent" /> Secure checkout</span>
               <h1 className="mt-1.5 text-[25px] font-semibold leading-tight tracking-[-0.015em] sm:text-[30px]">Complete your purchase</h1>
-              <p className="mt-1.5 text-[13px] leading-5 sm:text-[14px] text-text-secondary">Review your details and pay securely to unlock your CV.</p>
+              <p className="mt-1.5 text-[13px] leading-5 sm:text-[14px] text-text-secondary">Review your details and pay securely to unlock your {isLetter ? "cover letter" : "CV"}.</p>
             </motion.div>
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-x-6 lg:gap-y-4">
               <div className="min-w-0 space-y-4">
@@ -527,8 +574,10 @@ export default function CheckoutContent() {
                         <StripePaymentForm
                           submitHost={submitHost} mobile={display.mobile}
                           planId={planId} cvId={cvId} template={template}
+                          letterId={letterId} order={order} isLetter={isLetter}
+                          onLetterConfirmed={() => { setCheckingLetter(true); setConfirmation(n => n + 1); }}
                           isSubscription={isSubscription} customerForm={customerForm}
-                          onError={notify} onVerified={markSuccess} checkingAccount={status !== "authenticated" || !userEmail} disabled={verified}
+                          onError={notify} onVerified={markSuccess} checkingAccount={status !== "authenticated" || !userEmail} disabled={verified || checkingLetter}
                         />
                       </Elements>
                     ) : (
@@ -556,7 +605,7 @@ export default function CheckoutContent() {
   );
 }
 
-function StripePaymentForm({ submitHost, mobile, planId, cvId, template, isSubscription, customerForm, onError, onVerified, checkingAccount, disabled }) {
+function StripePaymentForm({ submitHost, mobile, letterId, order, isLetter, onLetterConfirmed, planId, cvId, template, isSubscription, customerForm, onError, onVerified, checkingAccount, disabled }) {
   const reduceMotion = useReducedMotion();
   const stripe = useStripe();
   const elements = useElements();
@@ -600,26 +649,38 @@ function StripePaymentForm({ submitHost, mobile, planId, cvId, template, isSubsc
         attemptRef.current = { snapshot, id: window.crypto.randomUUID?.() };
         intentRef.current = null;
       }
-      let intentData = intentRef.current;
+      let intentData = isLetter ? null : intentRef.current;
       if (!intentData) {
         setStage("Preparing payment…");
         started = performance.now();
-        const response = await fetch("/api/checkout/create-intent", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...payload, attemptId: attemptRef.current.id }),
-        });
-        intentData = await response.json().catch(() => ({}));
-        report("Create intent", started);
-        if (!response.ok || !intentData.success || !intentData.clientSecret) {
-          onError(intentData.error || "Could not start payment. Check your billing details and try again.");
-          return;
+        if (isLetter) {
+          try {
+            intentData = await letterPayment(letterId, order, "create", AbortSignal.timeout(30000));
+          } catch (error) {
+            onError(error.message);
+            return;
+          }
+          if (intentData.paid) return onVerified();
+          if (intentData.pending) return onLetterConfirmed();
+          if (!intentData.clientSecret) return onError("Could not start payment. Please refresh.");
+        } else {
+          const response = await fetch("/api/checkout/create-intent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payload, attemptId: attemptRef.current.id }),
+          });
+          intentData = await response.json().catch(() => ({}));
+          report("Create intent", started);
+          if (!response.ok || !intentData.success || !intentData.clientSecret) {
+            onError(intentData.error || "Could not start payment. Check your billing details and try again.");
+            return;
+          }
+          // Reuse the same intent on retries to prevent duplicate subscriptions.
+          intentRef.current = intentData;
         }
-        // Reuse the same intent on retries to prevent duplicate subscriptions.
-        intentRef.current = intentData;
       }
       const subscriptionId = intentData.subscriptionId || "";
-      const successPath = paymentSuccessUrl({ cvId, template, planId });
+      const successPath = isLetter ? letterCheckout(letterId, order) : paymentSuccessUrl({ cvId, template, planId });
       setStage("Confirming with Stripe…");
       started = performance.now();
       const { error: stripeError, paymentIntent } = await stripe.confirmPayment({
@@ -646,6 +707,13 @@ function StripePaymentForm({ submitHost, mobile, planId, cvId, template, isSubsc
       });
       report("Stripe confirmation", started);
       if (stripeError) { onError(stripeError.message || "Payment could not be completed. Please try again."); return; }
+      if (isLetter && ["processing", "succeeded"].includes(paymentIntent?.status)) {
+        confirmedRef.current = true;
+        setLocked(true);
+        setStage("Verifying payment...");
+        onLetterConfirmed();
+        return;
+      }
       if (!paymentIntent || paymentIntent.status === "processing") {
         confirmedRef.current = true;
         setLocked(true);
@@ -723,7 +791,7 @@ function StripePaymentForm({ submitHost, mobile, planId, cvId, template, isSubsc
       <motion.button type="submit" form="qorliq-payment-form" disabled={checkingAccount || !ready || !stripe || !elements || processing || disabled || confirmedRef.current}
         whileHover={reduceMotion ? undefined : { scale: 1.01 }} whileTap={reduceMotion ? undefined : { scale: 0.985 }} transition={{ duration: reduceMotion ? 0 : 0.18 }}
         className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#061747] px-3 py-3 text-[14px] leading-5 sm:text-[15px] font-semibold text-white transition-colors  disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent dark:text-[#061747]">
-        {processing ? <><InlineSpinner /> {stage}</> : locked ? stage : checkingAccount ? "Checking your account…" : <><LockKeyhole size={16} /> {isSubscription ? "Start subscription" : "Confirm payment"} <ArrowRight size={16} /></>}
+        {processing ? <><InlineSpinner /> {stage}</> : locked ? stage : isLetter && disabled ? "Verifying payment..." : checkingAccount ? "Checking your account…" : <><LockKeyhole size={16} /> {isSubscription ? "Start subscription" : "Confirm payment"} <ArrowRight size={16} /></>}
       </motion.button>
         </div>, submitHost
       )}

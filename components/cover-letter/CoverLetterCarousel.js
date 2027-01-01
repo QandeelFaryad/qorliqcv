@@ -21,7 +21,7 @@ import {
   COVER_LETTER_TEMPLATES,
   CoverLetterDocument,
 } from "./CoverLetterDocument";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import CreateCoverLetterButton from "@/components/cover-letter/CreateCoverLetterButton";
 
 /* =========================================================
@@ -203,8 +203,8 @@ function CoverLetterCard({ template, onChoose }) {
           items-center
           justify-center
 
-          px-2
-          pb-0.5
+          px-3
+          pb-2
           pt-3
 
           text-center
@@ -212,9 +212,8 @@ function CoverLetterCard({ template, onChoose }) {
       >
         <h3
           className="
-            !text-[15px]
+            text-[15px]
             font-semibold
-            leading-[1.35]
             tracking-[-0.025em]
 
             text-text-primary
@@ -225,11 +224,9 @@ function CoverLetterCard({ template, onChoose }) {
 
         <p
           className="
-            mt-1
-
+            mt-1.5
             text-[12px]
             font-medium
-            leading-[1.5]
 
             text-text-secondary
           "
@@ -349,6 +346,7 @@ function NavigationButton({ direction, onClick }) {
 ========================================================= */
 
 export default function CoverLetterCarousel() {
+  const reduceMotion = useReducedMotion();
   const [selected, setSelected] = useState(null);
   const scrollRef = useRef(null);
 
@@ -999,48 +997,133 @@ export default function CoverLetterCarousel() {
       {/* ===============================================
           SECTION HEADER
       =============================================== */}
-<div className="relative z-10 mx-auto max-w-[1200px] px-5 text-center sm:px-8 lg:px-12">
-  {/* EYEBROW */}
-  <span className="inline-flex items-center gap-3 rounded-full border border-border-strong bg-surface py-1.5 pl-1.5 pr-4">
-    <span className="rounded-full bg-accent px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#061747]">
-      {TOTAL} Designs
-    </span>
-    <span className="text-[11px] font-medium text-text-primary">
-      Cover Letter Collection
-    </span>
-  </span>
+      <div
+        className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12 xl:px-16"
+      >
+        <div
+          className="grid grid-cols-1 items-end gap-6 lg:grid-cols-[1.3fr_0.7fr] lg:gap-10"
+        >
+          {/* LEFT HEADING */}
 
-  {/* MAIN HEADING */}
- <h2
-  id="cover-letter-carousel-title"
-  style={{ fontSize: "clamp(2.25rem, 1.675rem + 2.36vw, 3.6875rem)", lineHeight: 1.1 }}
-  className="mt-4 font-semibold tracking-[-0.055em] text-text-primary"
->
-  <span className="block">Your cover letter,</span>
-  <span className="relative inline-block">
-    <span className="relative z-10 font-editorial font-normal italic tracking-[-0.045em]">
-      ready in minutes.
-    </span>
-    <motion.span
-      aria-hidden="true"
-      initial={{ scaleX: 0 }}
-      whileInView={{ scaleX: 1 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.85, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      style={{ transformOrigin: "left center" }}
-      className="absolute bottom-[0.07em] left-0 z-0 h-[0.22em] w-full bg-accent"
-    />
-  </span>
-</h2>
+          <div>
+            <motion.p
+              initial={
+                reduceMotion
+                  ? false
+                  : { opacity: 0, y: 15 }
+              }
+              whileInView={{
+                opacity: 1,
+                y: 0,
+              }}
+              viewport={{ once: true }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.6,
+              }}
+              className="mb-5 font-mono text-[10px] uppercase tracking-[0.2em] text-text-muted lg:mb-6"
+            >
+              {TOTAL} Designs &mdash; Cover Letter Collection
+            </motion.p>
 
-  {/* DESCRIPTION */}
-  <p className="mx-auto mt-3 max-w-[480px] text-[14px] leading-[1.75] text-text-secondary sm:text-[15px]">
-    Pick a design, add your details with ready-made sections, and make it yours.
-  </p>
+            <h2
+              id="cover-letter-carousel-title"
+              className="max-w-[850px] text-[clamp(3rem,6vw,6.5rem)] font-semibold leading-[1.03] tracking-[-0.075em] text-text-primary"
+            >
+              <motion.span
+                initial={
+                  reduceMotion
+                    ? false
+                    : { opacity: 0, y: 25 }
+                }
+                whileInView={{
+                  opacity: 1,
+                  y: 0,
+                }}
+                viewport={{ once: true }}
+                transition={{
+                  duration: reduceMotion ? 0 : 0.7,
+                }}
+                className="block"
+              >
+                Your cover letter,
+              </motion.span>
 
-  {/* MAIN CTA */}
-    <CreateCoverLetterButton/>
-</div>
+              <motion.span
+                initial={
+                  reduceMotion
+                    ? false
+                    : { opacity: 0, y: 25 }
+                }
+                whileInView={{
+                  opacity: 1,
+                  y: 0,
+                }}
+                viewport={{ once: true }}
+                transition={{
+                  duration: reduceMotion ? 0 : 0.7,
+                  delay: 0.1,
+                }}
+                className="block"
+              >
+                ready in{" "}
+                <span className="relative inline-block">
+                  <span
+                    className="relative z-10 font-editorial font-normal italic"
+                  >
+                    minutes.
+                  </span>
+
+                  <motion.span
+                    aria-hidden="true"
+                    initial={
+                      reduceMotion
+                        ? false
+                        : { scaleX: 0 }
+                    }
+                    whileInView={{
+                      scaleX: 1,
+                    }}
+                    viewport={{ once: true }}
+                    transition={{
+                      duration: reduceMotion ? 0 : 0.7,
+                      delay: 0.4,
+                    }}
+                    style={{
+                      transformOrigin: "left",
+                    }}
+                    className="absolute bottom-[0.06em] left-0 h-[0.27em] w-full bg-accent"
+                  />
+                </span>
+              </motion.span>
+            </h2>
+          </div>
+
+          {/* RIGHT DESCRIPTION */}
+
+          <div className="lg:ml-auto">
+            <motion.p
+              initial={
+                reduceMotion
+                  ? false
+                  : { opacity: 0, y: 20 }
+              }
+              whileInView={{
+                opacity: 1,
+                y: 0,
+              }}
+              viewport={{ once: true }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.65,
+                delay: 0.1,
+              }}
+              className="max-w-[390px] text-[14px] leading-[1.8] text-text-secondary sm:text-[16px] lg:ml-auto lg:pb-2"
+            >
+              Pick a design, add your details with ready-made sections, and make it yours.
+            </motion.p>
+            <CreateCoverLetterButton className="mt-5" showIcon={false} />
+          </div>
+        </div>
+      </div>
 
       {/* ===============================================
           RESPONSIVE CAROUSEL
@@ -1055,7 +1138,7 @@ export default function CoverLetterCarousel() {
           w-full
 
           sm:mt-10
-          lg:mt-12
+          lg:mt-7
         "
       >
         {/* =============================================

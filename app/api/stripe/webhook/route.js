@@ -6,6 +6,8 @@ import Stripe from "stripe";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
 import ServiceOrder from "@/models/ServiceOrder";
+import CoverLetterPayment from "@/models/CoverLetterPayment";
+import { recordLetterPayment } from "@/lib/letterPayments";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1354,9 +1356,17 @@ export async function POST(req) {
       }
     );
 
-    // Cover letters verify their own stored intent. Never touch CV access or invoices.
+    // Record Cover Letter receipts independently of CV plans and service orders.
+    if (event.type === "charge.refunded" || event.type === "charge.dispute.created") {
+      const intentId = event.data.object.payment_intent;
+      if (typeof intentId === "string") {
+        await CoverLetterPayment.updateOne({ _id: intentId },
+          { $set: { status: event.type === "charge.refunded" ? "refunded" : "disputed" } });
+      }
+    }
     if (event.type.startsWith("payment_intent.") &&
         event.data.object.metadata?.serviceId === "cover-letter") {
+      if (event.type === "payment_intent.succeeded") await recordLetterPayment(event.data.object, event.created);
       return Response.json({ received: true });
     }
 

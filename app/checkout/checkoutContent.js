@@ -459,7 +459,7 @@ function Checkout() {
 
   return (
     <>
-    <PricingHeader/>
+    <PricingHeader isLetter={isLetter} verified={verified} />
     <main id="qorliq-checkout-v4" className="min-h-screen bg-background text-text-primary">
       <style>{`
         #qorliq-checkout-v4 {

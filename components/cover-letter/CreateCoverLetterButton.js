@@ -30,15 +30,14 @@ export default function CreateCoverLetterButton({
 
   const variants = {
     primary: `
-      bg-[#07183F]
-      text-white
-      hover:bg-[#102b61]
-      dark:bg-accent
-      dark:text-[#07183F]
-      dark:hover:bg-accent/90
+      h-11 gap-2.5 whitespace-nowrap rounded-xl bg-[#07183f] px-6
+      text-[13px] tracking-[-0.01em] text-white shadow-sm
+      hover:bg-[#102b66] hover:shadow-[0_8px_20px_rgba(7,24,63,0.15)]
+      dark:bg-accent dark:text-[#061747] dark:hover:bg-accent-hover
     `,
 
     outline: `
+      min-h-[46px] gap-2.5 rounded-lg px-5 text-[13px] motion-safe:hover:-translate-y-0.5
       border
       border-border-strong
       bg-transparent
@@ -48,11 +47,8 @@ export default function CreateCoverLetterButton({
     `,
 
     link: `
-      border-b
-      border-border-strong
-      bg-transparent
-      text-text-primary
-      hover:border-accent
+      gap-3 border-b border-border-strong bg-transparent pb-2
+      text-[14px] text-text-primary hover:gap-5 hover:border-accent
     `,
   };
 
@@ -71,13 +67,11 @@ export default function CreateCoverLetterButton({
           cursor-pointer
           items-center
           justify-center
-          gap-2.5
 
-          text-[13px]
           font-semibold
 
           transition-all
-          duration-200
+          duration-300
 
           focus-visible:outline-2
           focus-visible:outline-offset-4
@@ -85,12 +79,6 @@ export default function CreateCoverLetterButton({
 
           disabled:cursor-not-allowed
           disabled:opacity-50
-
-          ${
-            variant !== "link"
-              ? "min-h-[46px] rounded-lg px-5 motion-safe:hover:-translate-y-0.5"
-              : "pb-2 hover:gap-4"
-          }
 
           ${variants[variant] || variants.primary}
 
@@ -110,10 +98,10 @@ export default function CreateCoverLetterButton({
         {showArrow && (
           <ArrowUpRight
             size={16}
-            strokeWidth={2}
+            strokeWidth={1.9}
             className="
               transition-transform
-              duration-200
+              duration-300
               motion-safe:group-hover:translate-x-0.5
               motion-safe:group-hover:-translate-y-0.5
             "

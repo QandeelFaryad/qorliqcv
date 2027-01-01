@@ -18,20 +18,16 @@ export const metadata = {
 
 export default function CoverLetterPage() {
   return (
-    <main className="min-h-screen bg-background font-sans">
-        <CoverLetterHeader/>
-    
-
+    <main>
+      <CoverLetterHeader />
       <CoverLetterHero />
-      <PartnerSection/>
-      <CustomerReviews/>
-      <CoverLetterCarousel/>
-        <CoverLetterHowItWorks/>
-        <CoverLetterFeatures/>
-        <FAQSection/>
-        <FinalCTA/>
-    
-      
+      <PartnerSection />
+      <CustomerReviews />
+      <CoverLetterCarousel />
+      <CoverLetterHowItWorks />
+      <CoverLetterFeatures />
+      <FAQSection />
+      <FinalCTA />
     </main>
   );
 }

@@ -3,6 +3,7 @@ import PartnerSection from "@/components/PartnerSection";
 import HowItWorksSection from "@/components/HowItWorksSection";
 import FeaturesSection from "@/components/FeaturesSection";
 import LayoutsSection from "@/components/LayoutsSection";
+import CoverLetterSection from "@/components/CoverLetterSection";
 import DifferenceSection from "@/components/DifferenceSection";
 import FAQSection from "@/components/FAQSection";
 import FinalCTA from "@/components/FinalCTA";
@@ -17,6 +18,7 @@ export default function HomePage() {
       <HowItWorksSection />
       <FeaturesSection />
       <LayoutsSection />
+      <CoverLetterSection />
       <DifferenceSection />
       <CustomerReviews />
       <FAQSection/>

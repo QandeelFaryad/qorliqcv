@@ -14,28 +14,14 @@ import {
    CHECKOUT STEPS
 ========================================================= */
 
-const checkoutSteps = [
-  {
-    id: 1,
-    title: "Create CV",
-    icon: FileText,
-  },
-  {
-    id: 2,
-    title: "Choose Plan",
-    icon: Check,
-  },
-  {
-    id: 3,
-    title: "Payment Details",
-    icon: CreditCard,
-  },
-  {
-    id: 4,
-    title: "Download CV",
-    icon: Download,
-  },
-];
+function getCheckoutSteps(product) {
+  return [
+    { id: 1, title: `Create ${product}`, icon: FileText },
+    { id: 2, title: "Choose Plan", icon: Check },
+    { id: 3, title: "Payment Details", icon: CreditCard },
+    { id: 4, title: `Download ${product}`, icon: Download },
+  ];
+}
 
 /* =========================================================
    GET COMPLETED STEP FROM PAGE URL
@@ -65,10 +51,10 @@ function getCompletedStep(pathname) {
    PRICING HEADER
 ========================================================= */
 
-export default function PricingHeader() {
+export default function PricingHeader({ isLetter = false, verified = false }) {
   const pathname = usePathname();
-
-  const completedStep = getCompletedStep(pathname || "");
+  const checkoutSteps = getCheckoutSteps(isLetter ? "Cover Letter" : "CV");
+  const completedStep = isLetter && verified ? 4 : getCompletedStep(pathname || "");
 
   return (
     <header

@@ -59,7 +59,13 @@ export default function ClientLayout({ children }) {
   return (
     <>
       {/* WEBSITE HEADER */}
-      {showHeader && <WebsiteHeader />}
+      {showHeader && (pathname === "/" ? (
+        <div className="hidden sm:contents">
+          <WebsiteHeader />
+        </div>
+      ) : (
+        <WebsiteHeader />
+      ))}
 
       {/* PAGE CONTENT */}
       <main className="site-ui min-h-screen">

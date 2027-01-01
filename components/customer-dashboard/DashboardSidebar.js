@@ -486,7 +486,7 @@ function SidebarNavItem({
 ========================================================= */
 
 function SidebarSubscription({
-  planName,
+  subscriptions,
   planLoading,
   planError,
   onNavigate,
@@ -583,26 +583,23 @@ function SidebarSubscription({
             text-[var(--qd-text-muted)]
           "
         >
-          Current subscription
+          {subscriptions.length > 1 ? "Current subscriptions" : "Current subscription"}
         </p>
 
-        <h3
-          className="
-            mt-1
-            break-words
-            text-[15px]
-            font-semibold
-            leading-[1.5]
-            tracking-[-0.025em]
-            text-[var(--qd-text-primary)]
-          "
-        >
-          {planLoading
-            ? "Loading plan..."
-            : planError
-              ? "Plan unavailable"
-              : planName}
-        </h3>
+        {planLoading || planError || !subscriptions.length ? (
+          <h3 className="mt-1 break-words text-[15px] font-semibold leading-[1.5] tracking-[-0.025em] text-[var(--qd-text-primary)]">
+            {planLoading ? "Loading plan..." : planError ? "Plan unavailable" : "No paid subscriptions"}
+          </h3>
+        ) : subscriptions.map(product => (
+          <div key={product.serviceId} className="mt-1 [&+div]:mt-3">
+            <h3 className="break-words text-[15px] font-semibold leading-[1.5] tracking-[-0.025em] text-[var(--qd-text-primary)]">
+              {product.name}
+            </h3>
+            <p className="text-[12px] leading-[1.7] text-[var(--qd-text-secondary)]">
+              {product.packageName} &middot; <span className="capitalize">{product.paymentStatus}</span>
+            </p>
+          </div>
+        ))}
 
         <p
           className="
@@ -794,7 +791,7 @@ export default function DashboardSidebar({
      STATE
   ===================================================== */
 
-  const [planData, setPlanData] = useState(null);
+  const [subscriptions, setSubscriptions] = useState([]);
   const [planLoading, setPlanLoading] = useState(true);
   const [planError, setPlanError] = useState("");
 
@@ -817,7 +814,7 @@ export default function DashboardSidebar({
     const controller = new AbortController();
     let active = true;
 
-    setPlanData(null);
+    setSubscriptions([]);
     setPlanError("");
 
     if (status === "loading") {
@@ -842,7 +839,7 @@ export default function DashboardSidebar({
       setPlanLoading(true);
 
       try {
-        const response = await fetch("/api/user/access", {
+        const response = await fetch("/api/user/subscriptions", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
@@ -854,14 +851,14 @@ export default function DashboardSidebar({
         if (
           !response.ok ||
           !data ||
-          data.success === false
+          !Array.isArray(data.subscriptions) || data.success === false
         ) {
           throw new Error("Unable to load plan.");
         }
 
         if (!active) return;
 
-        setPlanData(data.access ?? data);
+        setSubscriptions(data.subscriptions);
       } catch (error) {
         if (!active || error.name === "AbortError") return;
 
@@ -885,9 +882,6 @@ export default function DashboardSidebar({
      PLAN NAME
   ===================================================== */
 
-  const planName =
-    planData?.planName ||
-    formatPlanName(planData?.plan);
 
   /* =====================================================
      NAVIGATION
@@ -1138,7 +1132,7 @@ export default function DashboardSidebar({
 
           <div className="mt-8">
             <SidebarSubscription
-              planName={planName}
+              subscriptions={subscriptions}
               planLoading={planLoading}
               planError={planError}
               onNavigate={handleNavigationClick}
@@ -1188,20 +1182,4 @@ function getInitials(name = "") {
     .join("");
 
   return initials || "QC";
-}
-
-function formatPlanName(plan) {
-  if (typeof plan !== "string" || !plan.trim()) {
-    return "Plan details unavailable";
-  }
-
-  if (plan.toLowerCase() === "free") {
-    return "Free Plan";
-  }
-
-  return plan
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) =>
-      letter.toUpperCase()
-    );
 }

@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
   firstName:String, lastName:String, jobTitle:String, address:String,
   phone:String, email:String, companyName:String, hiringManager:String,
   date:String, body:String, bodyHtml:String,
+  paidUntil: Date,
   letterOrder: {
     type: new mongoose.Schema({
       key: { type: String, required: true },
@@ -51,7 +52,7 @@ schema.index({createdAt:1, notificationRetryAt:1}, {name:"letter_notifications_d
 // A development hot reload can leave the pre-delivery schema registered.
 // Unregister only the stale model, never the underlying collection.
 const cached = mongoose.models.CoverLetter;
-if (cached && (!cached.schema.path("letterOrder.delivery") ||
+if (cached && (!cached.schema.path("paidUntil") || !cached.schema.path("letterOrder.delivery") ||
     !cached.schema.path("letterDownloads.deliveryId") || !cached.schema.path("notificationScheduledAt"))) {
   mongoose.deleteModel("CoverLetter");
 }

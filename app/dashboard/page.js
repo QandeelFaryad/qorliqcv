@@ -1495,25 +1495,7 @@ function SubscriptionPanel({
 }) {
   const reducedMotion = useReducedMotion();
 
-  const planName =
-    textValue(access?.planName) ||
-    formatLabel(access?.plan) ||
-    "Plan details unavailable";
-
-  const accessStatus =
-    formatLabel(access?.subscriptionStatus) ||
-    formatLabel(access?.oneTimeAccessStatus) ||
-    "Status unavailable";
-
-  const expiry =
-    access?.accessExpiresAt ||
-    access?.subscriptionEndDate;
-
-  const packageName =
-    textValue(access?.planName) ||
-    formatLabel(access?.planType) ||
-    formatLabel(access?.plan) ||
-    "Not available";
+  const subscriptions = access ?? [];
 
   return (
     <section
@@ -1551,7 +1533,7 @@ function SubscriptionPanel({
               text-[var(--qd-text-secondary)]
             "
           >
-            Your current plan and access
+            {subscriptions.length > 1 ? "Your current plans and access" : "Your current plan and access"}
           </p>
         </div>
 
@@ -1643,64 +1625,72 @@ function SubscriptionPanel({
                 ease: EASE,
               }}
             >
-              {/* PLAN NAME */}
-
-              <div className="pb-4">
-                <p
-                  className="
-                    text-[10px]
-                    font-medium
-                    uppercase
-                    tracking-[0.1em]
-                    text-[var(--qd-text-muted)]
-                  "
-                >
-                  Current plan
+              {subscriptions.length === 0 ? (
+                <p className="text-[13px] text-[var(--qd-text-secondary)]">
+                  No paid subscriptions.
                 </p>
-
-                <p
-                  className="
-                    mt-2
-                    break-words
-                    text-[21px]
-                    font-semibold
-                    leading-tight
-                    tracking-[-0.045em]
-                    text-[var(--qd-text-primary)]
-                  "
+              ) : subscriptions.map(product => (
+                <div
+                  key={product.serviceId}
+                  className="border-[var(--qd-border)] [&+div]:mt-4 [&+div]:border-t [&+div]:pt-4"
                 >
-                  {planName}
-                </p>
-              </div>
+                  {/* PLAN NAME */}
 
-              {/* DETAILS */}
+                  <div className="pb-4">
+                    <p
+                      className="
+                        text-[10px]
+                        font-medium
+                        uppercase
+                        tracking-[0.1em]
+                        text-[var(--qd-text-muted)]
+                      "
+                    >
+                      {product.name}
+                    </p>
 
-              <dl
-                className="
-                  border-t
-                  border-[var(--qd-border)]
-                "
-              >
-                <AccountDetail
-                  label="Package"
-                  value={packageName}
-                />
+                    <p
+                      className="
+                        mt-2
+                        break-words
+                        text-[21px]
+                        font-semibold
+                        leading-tight
+                        tracking-[-0.045em]
+                        text-[var(--qd-text-primary)]
+                      "
+                    >
+                      {product.packageName}
+                    </p>
+                  </div>
 
-                <AccountDetail
-                  label="Status"
-                  value={accessStatus}
-                />
+                  {/* DETAILS */}
 
-                <AccountDetail
-                  label="Access ends"
-                  value={
-                    expiry
-                      ? formatDate(expiry)
-                      : "Not provided"
-                  }
-                  last
-                />
-              </dl>
+                  <dl
+                    className="
+                      border-t
+                      border-[var(--qd-border)]
+                    "
+                  >
+                    <AccountDetail
+                      label="Payment status"
+                      value={formatLabel(product.paymentStatus)}
+                    />
+                    <AccountDetail
+                      label={product.serviceId === "cover-letter" ? "Download" : "Access"}
+                      value={formatLabel(product.status)}
+                      last={!product.expiresAt}
+                    />
+                    {product.expiresAt && (
+                      <AccountDetail
+                        label="Access ends"
+                        value={formatDate(product.expiresAt)}
+                        last
+                      />
+                    )}
+                  </dl>
+                </div>
+              ))}
             </motion.div>
           )}
         </AnimatePresence>
@@ -3108,22 +3098,11 @@ export default function DashboardPage() {
         }),
 
         fetchData(
-          "/api/user/access",
+          "/api/user/subscriptions",
           controller.signal
         ).then((data) => {
-          const access =
-            data.access ?? data;
-
-          if (
-            !access ||
-            typeof access !== "object"
-          ) {
-            throw new Error(
-              "Invalid access response."
-            );
-          }
-
-          return access;
+          if (!Array.isArray(data.subscriptions)) throw new Error("Invalid subscriptions response.");
+          return data.subscriptions;
         }),
       ]);
 

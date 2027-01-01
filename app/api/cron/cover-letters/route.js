@@ -25,7 +25,12 @@ export async function GET(request) {
 
   let failures = 0;
   for (const letter of expired) {
-    await deleteIfUndownloaded(letter._id);
+    try {
+      await deleteIfUndownloaded(letter._id);
+    } catch (error) {
+      failures++;
+      console.error("Cover Letter cleanup retry failed", String(letter._id), error.name);
+    }
   }
   for (const letter of pending) {
     try {

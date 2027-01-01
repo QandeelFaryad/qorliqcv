@@ -344,44 +344,47 @@ export default function CoverLetterHowItWorks() {
                 MAIN HEADING
             ==================================== */}
 
-        <h2
+<h2
   id="cover-letter-how-it-works-title"
-  style={{
-    fontSize: "clamp(2.25rem, 1.675rem + 2.36vw, 3.6875rem)",
-    lineHeight: 1.1,
-  }}
-  className="mt-4 font-semibold tracking-[-0.055em] text-text-primary"
+  className="max-w-[760px] text-[clamp(3rem,6vw,6.5rem)] font-semibold leading-[1.03] tracking-[-0.075em] text-text-primary"
 >
-  <span className="block">
-    A standout cover letter
-  </span>
+  {/* First line */}
+  <motion.span
+    initial={reduceMotion ? false : { opacity: 0, y: 45 }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true }}
+    transition={{ duration: 0.85, ease }}
+    className="block"
+  >
+    Your cover letter
+  </motion.span>
 
-  <span className="block">
-    in{" "}
-
-    <span className="relative inline-block">
-      <span className="relative z-10 font-editorial font-normal italic tracking-[-0.045em]">
-        three simple steps.
+  {/* Second line */}
+  <motion.span
+    initial={reduceMotion ? false : { opacity: 0, y: 45 }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true }}
+    transition={{ duration: 0.85, delay: 0.15, ease }}
+    className="block"
+  >
+    <span className="relative inline-block whitespace-nowrap">
+      <span className="relative z-10 font-editorial font-normal italic tracking-[-0.08em]">
+        in 3 easy steps.
       </span>
 
       <motion.span
         aria-hidden="true"
-        initial={{ scaleX: 0 }}
+        initial={reduceMotion ? false : { scaleX: 0 }}
         whileInView={{ scaleX: 1 }}
         viewport={{ once: true }}
-        transition={{
-          duration: 0.85,
-          delay: 0.3,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        style={{
-          transformOrigin: "left center",
-        }}
-        className="absolute bottom-[0.07em] left-0 z-0 h-[0.22em] w-full bg-accent"
+        transition={{ duration: 0.9, delay: 0.65, ease }}
+        style={{ transformOrigin: "left" }}
+        className="absolute bottom-[0.07em] left-0 z-0 h-[0.27em] w-full bg-accent"
       />
     </span>
-  </span>
+  </motion.span>
 </h2>
+
           </div>
 
           {/* ========================================
@@ -503,7 +506,7 @@ export default function CoverLetterHowItWorks() {
             lg:mt-24
           "
         >
-             <CreateCoverLetterButton/>
+             <CreateCoverLetterButton variant="link" showIcon={false} />
         </motion.div>
       </div>
     </section>

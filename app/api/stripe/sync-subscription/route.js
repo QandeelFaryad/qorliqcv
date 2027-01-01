@@ -1,4 +1,4 @@
-import { scheduleAccess } from "@/lib/billingQueue";
+import { scheduleAccess, queueVerifiedInvoice } from "@/lib/billingQueue";
 import { resetAccess, ended, periodEnd } from "@/lib/billingAccess";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
@@ -653,6 +653,7 @@ export async function POST(req) {
       );
     }
 
+    await queueVerifiedInvoice("invoice", subscription.latest_invoice);
     await scheduleAccess(updatedUser);
     console.log(
       "Subscription synced successfully:",

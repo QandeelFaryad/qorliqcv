@@ -40,7 +40,7 @@ export async function accessWorkflow(
 
   if (
     !oneTime &&
-    notifyAt > Date.now()
+    notifyAt >= Date.now()
   ) {
     await sleep(new Date(notifyAt));
 

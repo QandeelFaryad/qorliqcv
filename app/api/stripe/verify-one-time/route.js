@@ -1,4 +1,4 @@
-import { scheduleAccess } from "@/lib/billingQueue";
+import { scheduleAccess, queueVerifiedInvoice } from "@/lib/billingQueue";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getServerSession } from "next-auth";
@@ -510,6 +510,7 @@ export async function POST(req) {
         );
       }
 
+      await queueVerifiedInvoice("direct", paymentIntent);
       await scheduleAccess(updatedUser);
       await updateUserServiceOrderStatus(
         user._id,
@@ -712,6 +713,7 @@ export async function POST(req) {
         );
       }
 
+      await queueVerifiedInvoice("direct", paymentIntent);
       return NextResponse.json({
         success: true,
         hasAccess: true,

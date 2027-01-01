@@ -206,15 +206,7 @@ function CoverLetterPreview() {
               outcomes.
             </p>
 
-            <p
-              className="text-[10px] leading-[1.9] text-slate-600 sm:text-[11px]"
-            >
-              I would welcome the opportunity
-              to contribute my skills and
-              enthusiasm to your organization.
-              Thank you for considering my
-              application.
-            </p>
+       
 
             {/* SIGNATURE */}
 
@@ -283,7 +275,7 @@ export default function CoverLetterHero() {
   return (
     <section
       aria-labelledby="cover-letter-hero-title"
-      className="relative w-full overflow-hidden bg-background"
+      className="relative w-full  bg-background mb-22"
     >
 
       <div

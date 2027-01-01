@@ -1366,7 +1366,13 @@ export async function POST(req) {
     }
     if (event.type.startsWith("payment_intent.") &&
         event.data.object.metadata?.serviceId === "cover-letter") {
-      if (event.type === "payment_intent.succeeded") await recordLetterPayment(event.data.object, event.created);
+      if (event.type === "payment_intent.succeeded") {
+        const intent = event.data.object;
+        await recordLetterPayment(intent, event.created);
+        if (intent.status === "succeeded" && intent.amount_received > 0 && !intent.invoice) {
+          await queueInvoice("direct", intent.id);
+        }
+      }
       return Response.json({ received: true });
     }
 

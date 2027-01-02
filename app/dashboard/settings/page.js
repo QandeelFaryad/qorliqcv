@@ -25,7 +25,6 @@ const EASE = [0.22, 1, 0.36, 1];
 // Same heading sizes as the other dashboard pages.
 const headingSize = {
   hero: { fontSize: "clamp(2.0625rem, 1.6rem + 2vw, 2.875rem)", lineHeight: 1.2 },
-  popup: { fontSize: "clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem)", lineHeight: 1.3 },
   panel: { fontSize: "clamp(1.1875rem, 1.1rem + 0.3vw, 1.3125rem)", lineHeight: 1.35 },
 };
 
@@ -354,7 +353,7 @@ function AccountUpdatedPopup({ reducedMotion, redirecting, redirectError, onOkay
           <CheckCircle2 size={30} strokeWidth={1.8} aria-hidden="true" />
         </motion.div>
 
-        <h2 id="account-success-title" style={headingSize.popup} className="mt-5 font-semibold tracking-[-0.03em] text-[var(--qd-text-primary)]">
+        <h2 data-qd-title="" id="account-success-title" className="mt-5 font-semibold tracking-[-0.03em] text-[var(--qd-text-primary)]">
           Account updated successfully!
         </h2>
         <p id="account-success-description" className="mt-3 text-[13px] leading-[1.8] text-[var(--qd-text-secondary)]">
@@ -373,13 +372,13 @@ function AccountUpdatedPopup({ reducedMotion, redirecting, redirectError, onOkay
         )}
 
         <motion.button
+          data-qd-action="primary"
           ref={okayRef}
           type="button"
           onClick={onOkay}
           disabled={redirecting}
           whileTap={reducedMotion || redirecting ? undefined : { scale: 0.98 }}
           className={`${primaryClass} mt-7 w-full`}
-          style={{ color: "var(--qd-background)" }}
         >
           {redirecting ? (
             <><Spinner /> Redirecting...</>

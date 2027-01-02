@@ -477,7 +477,8 @@ export default function CVPreviewPage() {
         showNotice(data.error || "Unable to verify your access.");
         return;
       }
-      if (data?.hasAccess === true) {
+      const exhausted = data.downloadLimit > 0 && data.downloadUsed >= data.downloadLimit;
+      if (data?.hasAccess === true && !exhausted) {
         router.push(`/cv-builder/success?cvId=${savedCvId}&template=${template}`);
         return;
       }

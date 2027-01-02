@@ -224,7 +224,7 @@ export default function DownloadNotification({
           >
             <motion.section
               ref={dialogRef}
-              role="dialog"
+              role="dialog" data-qd-limit=""
               aria-modal="true"
               aria-labelledby="limit-title"
               initial={
@@ -297,6 +297,7 @@ export default function DownloadNotification({
               {/* CLOSE BUTTON */}
 
               <button
+                data-qd-action="icon"
                 ref={closeRef}
                 type="button"
                 aria-label="Close popup"
@@ -357,6 +358,7 @@ export default function DownloadNotification({
               {/* TITLE */}
 
               <h2
+                data-qd-title=""
                 id="limit-title"
                 className="
                   mt-2
@@ -391,6 +393,7 @@ export default function DownloadNotification({
               ========================================= */}
 
               <Link
+                data-qd-action="primary"
                 href={upgradeHref(notice)}
                 onClick={onDismiss}
                 className="
@@ -419,6 +422,7 @@ export default function DownloadNotification({
               {/* MAYBE LATER BUTTON */}
 
               <button
+                data-qd-action="secondary"
                 type="button"
                 onClick={onDismiss}
                 className="
@@ -459,7 +463,7 @@ export default function DownloadNotification({
             role={success ? "status" : "alert"}
             aria-live={success ? "polite" : "assertive"}
           >
-            <motion.div
+            <motion.div data-qd-notice={success ? "success" : warning ? "warning" : "error"}
               initial={{
                 opacity: 0,
                 y: reduceMotion ? 0 : -14,
@@ -533,7 +537,7 @@ export default function DownloadNotification({
               {/* NOTIFICATION CONTENT */}
 
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-bold">
+                <p data-qd-title="" className="text-[13px] font-bold">
                   {success
                     ? "Download ready"
                     : warning
@@ -556,6 +560,7 @@ export default function DownloadNotification({
               {/* DISMISS BUTTON */}
 
               <button
+                data-qd-action="icon"
                 type="button"
                 onClick={onDismiss}
                 aria-label="Dismiss notification"

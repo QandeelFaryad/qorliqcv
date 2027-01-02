@@ -7,6 +7,8 @@ import { cvPaymentAccess, normalizeDate } from "@/lib/cvPaymentAccess";
 
 
 import bcrypt from "bcryptjs";
+import Stripe from "stripe";
+import { syncRenewal } from "@/lib/billingQueue";
 
 
 
@@ -32,7 +34,7 @@ function json(data, status = 200) {
   });
 }
 
-export async function GET() {
+export async function GET(request) {
   try {
     const session = await getServerSession(authOptions);
 
@@ -72,6 +74,10 @@ export async function GET() {
           "hasActiveSubscription",
           "subscriptionStartDate",
           "subscriptionEndDate",
+          "renewalVersion",
+          "cancelAtPeriodEnd",
+          "cancellationDate",
+          "lastAccessEndedAt",
           "accessExpiresAt",
           "oneTimeAccessStatus",
           "paymentStatus",
@@ -105,6 +111,23 @@ export async function GET() {
       isOneTime, expiresAt, isExpired, hasAccess,
     } = cvPaymentAccess(user);
 
+    // Older accounts may have a Stripe cancellation that was never persisted.
+    if (request.nextUrl?.searchParams.get("renewal") === "1" && hasAccess && !isOneTime &&
+        user.stripeSubscriptionId && user.stripeCustomerId) {
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+      const live = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
+      if ((live.customer?.id || live.customer) !== user.stripeCustomerId)
+        return json({ success: false, message: "Unable to verify subscription." }, 409);
+      if (["active", "trialing"].includes(live.status)) {
+        const synced = await syncRenewal(user, live);
+        if (synced) {
+          user.cancelAtPeriodEnd = synced.cancelAtPeriodEnd;
+          user.cancellationDate = synced.cancellationDate;
+          user.renewalVersion = synced.renewalVersion;
+        }
+      }
+    }
+
     const userData = {
       id: user._id.toString(),
       name: user.name || "",
@@ -127,6 +150,10 @@ export async function GET() {
         user.subscriptionStartDate
       ),
       subscriptionEndDate,
+      renewalVersion: user.renewalVersion || 0,
+      cancelAtPeriodEnd: !isOneTime && !!user.stripeSubscriptionId && !!user.cancelAtPeriodEnd,
+      cancellationDate: normalizeDate(user.cancellationDate),
+      lastAccessEndedAt: normalizeDate(user.lastAccessEndedAt),
       accessExpiresAt,
       expiresAt,
       isExpired,

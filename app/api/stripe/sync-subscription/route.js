@@ -1,5 +1,6 @@
-import { scheduleAccess, queueVerifiedInvoice } from "@/lib/billingQueue";
-import { resetAccess, ended, periodEnd } from "@/lib/billingAccess";
+import { confirmCvPurchase, getDownloadLimitForPlan } from "@/lib/cvCheckout";
+import { scheduleAccess, queueVerifiedInvoice, expireAccess, syncRenewal } from "@/lib/billingQueue";
+import { renewalFields, ended, periodEnd } from "@/lib/billingAccess";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getServerSession } from "next-auth";
@@ -63,36 +64,6 @@ function isSubscriptionPlanId(planId) {
     value === "yearly" ||
     value === "1-year"
   );
-}
-
-/*
-  Returns the download limit for a given plan.
-  - one-time  → 1
-  - 3-month   → 20
-  - 6-month   → 60
-  - annual    → 120
-*/
-function getDownloadLimitForPlan(planId) {
-  const value = cleanText(planId).toLowerCase();
-
-  if (value === "3-months" || value === "3-month") {
-    return 20;
-  }
-
-  if (value === "6-months" || value === "6-month") {
-    return 60;
-  }
-
-  if (
-    value === "annual" ||
-    value === "yearly" ||
-    value === "1-year"
-  ) {
-    return 120;
-  }
-
-  /* Fallback for unknown subscription plans */
-  return 20;
 }
 
 function errorResponse(error, status = 400, extra = {}) {
@@ -333,7 +304,7 @@ export async function POST(req) {
         {
           expand: [
             "items.data.price",
-            "latest_invoice.lines.data",
+            "latest_invoice",
             "customer",
           ],
         }
@@ -389,11 +360,15 @@ export async function POST(req) {
     if (ended(subscription, liveEnd || subscriptionEndDate?.getTime()) ||
         (!stripeActive && user.subscriptionEndDate && user.subscriptionEndDate <= now)) {
       if (user.stripeSubscriptionId === subscription.id) {
-        await resetAccess(user,subscription.id,user.subscriptionEndDate);
+        await expireAccess(user,subscription.id,user.subscriptionEndDate);
       }
       return errorResponse("This subscription has ended.",409);
     }
-    if (!stripeActive || !subscriptionEndDate) return errorResponse("Subscription is not active.",409);
+    if (!stripeActive || !subscriptionEndDate || subscriptionEndDate <= now) return errorResponse("Subscription is not active.",409);
+    if (subscription.status === "active" && subscription.latest_invoice?.status !== "paid" &&
+        (user.stripeSubscriptionId !== subscription.id || +subscriptionEndDate > +user.subscriptionEndDate)) {
+      return errorResponse("Subscription payment is pending.", 409);
+    }
     if (user.stripeSubscriptionId !== subscription.id && user.subscriptionStartDate &&
         subscription.created * 1000 < +user.subscriptionStartDate) return errorResponse("Subscription superseded.",409);
 
@@ -416,10 +391,7 @@ export async function POST(req) {
       cleanText(subscription.metadata?.planId) ||
       cleanText(subscription.metadata?.plan);
 
-    const finalPlan =
-      metadataPlan ||
-      planId ||
-      "paid";
+    const finalPlan = metadataPlan || (user.stripeSubscriptionId === subscription.id ? user.plan : "");
 
     /*
       Protect the subscription endpoint from accidentally
@@ -433,6 +405,11 @@ export async function POST(req) {
           correctApi: "/api/stripe/verify-one-time",
         }
       );
+    }
+
+    if (user.stripeSubscriptionId !== subscription.id &&
+        !await confirmCvPurchase(stripe, user, subscription)) {
+      return errorResponse("The subscription payment is pending or superseded.", 409);
     }
 
     if (
@@ -556,12 +533,13 @@ export async function POST(req) {
         ? getDownloadLimitForPlan(finalPlan)
         : 0;
 
-    const updatedUser =
-      await User.findOneAndUpdate(
+    let updatedUser = await User.findOneAndUpdate(
         { _id:user._id, stripeSubscriptionId:user.stripeSubscriptionId || { $in:["",null] },
           stripePaymentIntentId:user.stripePaymentIntentId || { $in:["",null] } },
         {
           $set: {
+            ...(user.stripeSubscriptionId !== subscription.id
+              ? { ...renewalFields(subscription), renewalVersion: 0 } : {}),
             plan: isActive
               ? finalPlan
               : "free",
@@ -609,7 +587,7 @@ export async function POST(req) {
             subscriptionEndDate:
               subscriptionEndDate || null,
 
-            billingDetails,
+            ...(user.stripeSubscriptionId !== subscription.id ? { billingDetails } : {}),
 
             /*
               Reset download counters whenever a new
@@ -618,9 +596,8 @@ export async function POST(req) {
               - 6-month  → 60 downloads
               - annual   → 120 downloads
             */
-            downloadLimit,
-            ...(user.stripeSubscriptionId !== subscription.id || user.plan !== finalPlan
-              ? { downloadUsed: 0 } : {}),
+            ...(user.stripeSubscriptionId !== subscription.id
+              ? { downloadLimit, downloadUsed: 0 } : {}),
 
             updatedAt: now,
           },
@@ -638,6 +615,7 @@ export async function POST(req) {
               Remove old countdown/offer field from MongoDB.
             */
             cvBuilderOfferStartedAt: "",
+            ...(user.stripeSubscriptionId !== subscription.id ? { dashboardCVDownload: "" } : {}),
           },
         },
         {
@@ -646,6 +624,8 @@ export async function POST(req) {
         }
       );
 
+    // The webhook can win the conditional update during checkout.
+    updatedUser ??= await User.findOne({ _id: user._id, stripeSubscriptionId: subscription.id });
     if (!updatedUser) {
       return errorResponse(
         "Unable to update user subscription.",
@@ -653,6 +633,7 @@ export async function POST(req) {
       );
     }
 
+    if (user.stripeSubscriptionId === subscription.id) await syncRenewal(updatedUser, subscription);
     await queueVerifiedInvoice("invoice", subscription.latest_invoice);
     await scheduleAccess(updatedUser);
     console.log(

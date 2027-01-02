@@ -1,5 +1,6 @@
-import { scheduleAccess, queueInvoice } from "@/lib/billingQueue";
-import { resetAccess, ended, periodEnd } from "@/lib/billingAccess";
+import { confirmCvPurchase, getDownloadLimitForPlan } from "@/lib/cvCheckout";
+import { scheduleAccess, queueInvoice, expireAccess, syncRenewal } from "@/lib/billingQueue";
+import { renewalFields, ended, periodEnd } from "@/lib/billingAccess";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
@@ -63,36 +64,6 @@ function getServiceName(serviceId, metadata = {}) {
   }
 
   return "CV Builder";
-}
-
-/*
-  Returns the download limit for a given subscription plan.
-  - one-time  → 1
-  - 3-month   → 20
-  - 6-month   → 60
-  - annual    → 120
-*/
-function getDownloadLimitForPlan(planId) {
-  const value = cleanText(planId).toLowerCase();
-
-  if (value === "3-months" || value === "3-month") {
-    return 20;
-  }
-
-  if (value === "6-months" || value === "6-month") {
-    return 60;
-  }
-
-  if (
-    value === "annual" ||
-    value === "yearly" ||
-    value === "1-year"
-  ) {
-    return 120;
-  }
-
-  /* Fallback for unknown subscription plans */
-  return 20;
 }
 
 function getCustomerIdFromStripeObject(stripeObject) {
@@ -533,7 +504,8 @@ async function getSubscriptionDates(
 
 async function syncSubscriptionObject(
   stripe,
-  subscription
+  subscription,
+  notifyRenewal
 ) {
   const metadata = subscription.metadata || {};
 
@@ -543,10 +515,7 @@ async function syncSubscriptionObject(
   const customerId =
     getCustomerIdFromStripeObject(subscription);
 
-  const plan =
-    cleanText(metadata.planId) ||
-    cleanText(metadata.plan) ||
-    "paid";
+  const metadataPlan = cleanText(metadata.planId) || cleanText(metadata.plan);
 
   const {
     subscriptionStartDate,
@@ -585,19 +554,7 @@ async function syncSubscriptionObject(
       ? "failed"
       : "";
 
-  /*
-    Look up the existing user to detect whether this is a
-    fresh purchase or an automatic renewal.
-
-    A fresh purchase is when:
-      - The user has no previous subscription, OR
-      - The incoming subscription ID differs from the saved one
-        (user bought a new plan), OR
-      - The plan name changed (user upgraded / switched plan).
-
-    Automatic renewals keep the same subscription ID and plan,
-    so downloadUsed must NOT be reset in that case.
-  */
+  // Replayed invoices and renewal settings must preserve the current quota.
   const existingUser = await findUserByIdentifiers({
     userId,
     customerId,
@@ -606,34 +563,36 @@ async function syncSubscriptionObject(
 
   if (!existingUser) return null;
   const same = existingUser.stripeSubscriptionId === subscription.id;
+  const plan = metadataPlan || (same ? existingUser.plan : "paid");
+  if (existingUser.stripeCustomerId && existingUser.stripeCustomerId !== customerId) return null;
+  if (same && liveEnd && +existingUser.subscriptionEndDate > liveEnd &&
+      subscription.status === "active" && !subscription.cancel_at) return null;
   if (ended(subscription, liveEnd || subscriptionEndDate?.getTime())) {
-    if (same) await resetAccess(existingUser, subscription.id, existingUser.subscriptionEndDate);
+    if (same) await expireAccess(existingUser, subscription.id, existingUser.subscriptionEndDate);
     return null;
   }
   if (!isActive) {
     // Incomplete checkouts must not overwrite paid access.
     if (same && ["past_due","paused"].includes(subscription.status)) {
       if (existingUser.subscriptionEndDate && existingUser.subscriptionEndDate <= now) {
-        await resetAccess(existingUser, subscription.id, existingUser.subscriptionEndDate);
+        await expireAccess(existingUser, subscription.id, existingUser.subscriptionEndDate);
       } else {
         await User.updateOne({ _id: existingUser._id, stripeSubscriptionId: subscription.id },
-          {$set:{subscriptionStatus:subscription.status,hasActiveSubscription:false,lastPaymentStatus:"failed"}});
+          { $set: { lastPaymentStatus: "failed" } });
       }
     }
     return null;
   }
+  // Stripe can advance the billing period before the renewal charge clears.
+  if (subscription.status === "active" && subscription.latest_invoice?.status !== "paid" &&
+      (!same || +subscriptionEndDate > +existingUser.subscriptionEndDate)) return null;
   if (!same && existingUser.subscriptionStartDate &&
       subscription.created * 1000 < +existingUser.subscriptionStartDate) return null;
 
-  const isNewPurchase =
-    isActive &&
-    (
-      !existingUser?.stripeSubscriptionId ||
-      existingUser.stripeSubscriptionId !== subscription.id ||
-      existingUser.plan !== plan
-    );
+  if (!same && !await confirmCvPurchase(stripe, existingUser, subscription)) return null;
 
   const updateSet = {
+    ...(!same ? { ...renewalFields(subscription), renewalVersion: 0 } : {}),
     plan: isActive ? plan : "free",
 
     planType: isActive
@@ -670,39 +629,34 @@ async function syncSubscriptionObject(
     oneTimeAccessStatus: "",
     accessExpiresAt: null,
 
-    /*
-      Always keep the downloadLimit in sync with the
-      current plan.
-
-      Only reset downloadUsed on a genuine new purchase:
-      - 3-month  → 20 downloads
-      - 6-month  → 60 downloads
-      - annual   → 120 downloads
-
-      Automatic renewals (same sub ID + same plan) do NOT
-      reset downloadUsed so users keep their usage count.
-    */
-    downloadLimit: isActive
-      ? getDownloadLimitForPlan(plan)
-      : 0,
-
-    ...(isNewPurchase ? { downloadUsed: 0 } : {}),
+    ...(!same ? { downloadLimit: getDownloadLimitForPlan(plan), downloadUsed: 0 } : {}),
 
     updatedAt: now,
   };
 
-  if (metadata.billingEmail) {
+  if (!same && metadata.billingEmail) {
     updateSet.billingDetails =
       buildBillingDetails(metadata, email);
   }
 
-  const updatedUser = await User.findOneAndUpdate(
+  let updatedUser = await User.findOneAndUpdate(
     { _id: existingUser._id, stripeSubscriptionId: existingUser.stripeSubscriptionId || { $in: ["",null] },
       stripePaymentIntentId: existingUser.stripePaymentIntentId || { $in: ["",null] } },
-    { $set: updateSet, $unset: { cvBuilderOfferStartedAt: "" } },
+    { $set: updateSet, $unset: {
+      cvBuilderOfferStartedAt: "",
+      ...(!same ? { dashboardCVDownload: "" } : {}),
+    } },
     { new: true, runValidators: true }
   );
-  if (updatedUser) await scheduleAccess(updatedUser);
+  if (!same && !updatedUser) {
+    updatedUser = await User.findOne({ _id: existingUser._id, stripeSubscriptionId: subscription.id });
+    if (!updatedUser) throw new Error("Subscription changed during payment. Retry synchronization.");
+  }
+  if (updatedUser) {
+    if (same) await syncRenewal(updatedUser, subscription,
+      notifyRenewal === Boolean(subscription.cancel_at_period_end));
+    await scheduleAccess(updatedUser);
+  }
 
   console.log(
     "Stripe subscription synchronized:",
@@ -742,7 +696,8 @@ async function syncSubscriptionObject(
 
 async function syncSubscriptionById(
   stripe,
-  subscriptionId
+  subscriptionId,
+  notifyRenewal
 ) {
   if (!subscriptionId) {
     return null;
@@ -759,10 +714,7 @@ async function syncSubscriptionById(
       }
     );
 
-  return syncSubscriptionObject(
-    stripe,
-    subscription
-  );
+  return syncSubscriptionObject(stripe, subscription, notifyRenewal);
 }
 
 /* =========================================================
@@ -806,8 +758,9 @@ async function updateOneTimePayment(
 
   const now = new Date();
 
-  const paidAt = paymentIntent.created
-    ? new Date(paymentIntent.created * 1000)
+  const timestamp = paymentIntent.latest_charge?.created || paymentIntent.created;
+  const paidAt = timestamp
+    ? new Date(timestamp * 1000)
     : now;
 
   let updatedUser = null;
@@ -824,29 +777,16 @@ async function updateOneTimePayment(
         email,
       });
 
-    if (!existingUser || +addDays(paidAt,3) <= Date.now() ||
+    if (!existingUser || String(existingUser._id) !== userId ||
+        (existingUser.stripeCustomerId && existingUser.stripeCustomerId !== customerId) ||
+        +addDays(paidAt, 3) <= Date.now() ||
         (existingUser.subscriptionStartDate && +existingUser.subscriptionStartDate > +paidAt)) return existingUser;
     if (existingUser.stripePaymentIntentId === paymentIntent.id) {
       await scheduleAccess(existingUser);
       return existingUser;
     }
 
-    /*
-      A later one-time purchase replaces an existing
-      subscription. Cancel it to prevent future renewal.
-    */
-    if (existingUser?.stripeSubscriptionId) {
-      try {
-        await stripe.subscriptions.cancel(
-          existingUser.stripeSubscriptionId
-        );
-      } catch (error) {
-        console.log(
-          "Previous subscription cancellation skipped:",
-          error?.message
-        );
-      }
-    }
+    if (!await confirmCvPurchase(stripe, existingUser, paymentIntent)) return existingUser;
 
     const accessExpiresAt =
       addDays(paidAt, 3);
@@ -854,16 +794,16 @@ async function updateOneTimePayment(
     const billingDetails =
       buildBillingDetails(metadata, email);
 
-    updatedUser =
-      await updateUserByIdentifiers({
-        userId,
-        customerId,
-        email,
-
-        update: {
+    updatedUser = await User.findOneAndUpdate(
+      {
+        _id: existingUser._id,
+        stripeSubscriptionId: existingUser.stripeSubscriptionId || { $in: ["", null] },
+        stripePaymentIntentId: existingUser.stripePaymentIntentId || { $in: ["", null] },
+      },
+      {
           $set: {
             stripeCustomerId: customerId,
-
+            cancelAtPeriodEnd: false, cancellationDate: null, renewalVersion: 0,
             plan: "one-time",
             planType: "one-time",
             accessType: "one-time",
@@ -871,6 +811,8 @@ async function updateOneTimePayment(
             paymentStatus: "paid",
             lastPaymentStatus: "paid",
             oneTimeAccessStatus: "active",
+            downloadLimit: 1,
+            downloadUsed: 0,
 
             /*
               Kept active for compatibility with current
@@ -897,10 +839,13 @@ async function updateOneTimePayment(
 
           $unset: {
             cvBuilderOfferStartedAt: "",
+            dashboardCVDownload: "",
           },
-        },
-      });
-
+      },
+      { new: true, runValidators: true }
+    );
+    updatedUser ??= await User.findOne({ _id: existingUser._id, stripePaymentIntentId: paymentIntent.id });
+    if (!updatedUser) throw new Error("Payment changed during activation. Retry synchronization.");
     await scheduleAccess(updatedUser);
     await updateUserServiceOrderArray(
       paymentIntent,
@@ -1379,14 +1324,18 @@ export async function POST(req) {
     switch (event.type) {
       case "customer.subscription.created":
       case "customer.subscription.updated": {
-        await syncSubscriptionById(stripe, event.data.object.id);
+        const previous = event.data.previous_attributes || {};
+        const renewalChanged = Object.hasOwn(previous, "cancel_at_period_end") &&
+          previous.cancel_at_period_end !== event.data.object.cancel_at_period_end;
+        await syncSubscriptionById(stripe, event.data.object.id,
+          renewalChanged ? event.data.object.cancel_at_period_end : undefined);
         break;
       }
 
       case "customer.subscription.deleted": {
         const id = event.data.object.id;
         const owner = await User.findOne({stripeSubscriptionId:id});
-        if (owner) await resetAccess(owner,id,owner.subscriptionEndDate);
+        if (owner) await expireAccess(owner,id,owner.subscriptionEndDate);
         break;
       }
 
@@ -1430,13 +1379,18 @@ export async function POST(req) {
       }
 
       case "payment_intent.succeeded": {
-        const paymentIntent =
-          event.data.object;
+        let paymentIntent = event.data.object;
 
         // Direct payments created by this app carry serviceId and planId.
         // Stripe-generated invoice payments must never become one-time CV passes.
         if (getPaymentIntentInvoiceId(paymentIntent) ||
             !paymentIntent.metadata?.serviceId || paymentIntent.metadata?.planType === "subscription" || !paymentIntent.metadata?.planId) break;
+        if (paymentIntent.metadata.serviceId === "cv-builder") {
+          paymentIntent = await stripe.paymentIntents.retrieve(paymentIntent.id, { expand: ["latest_charge"] });
+          const charge = paymentIntent.latest_charge;
+          if (paymentIntent.status !== "succeeded" || !charge?.paid || !charge.captured ||
+              charge.refunded || charge.disputed || !charge.created || !(paymentIntent.amount_received > 0)) break;
+        }
         if (paymentIntent.amount_received > 0) await queueInvoice("direct", paymentIntent.id);
 
         await handleSuccessfulPaymentIntent(
@@ -1452,6 +1406,10 @@ export async function POST(req) {
           event.data.object;
 
         if (!paymentIntent.metadata?.serviceId || paymentIntent.metadata?.planType === "subscription" || getPaymentIntentInvoiceId(paymentIntent)) break;
+        if (paymentIntent.metadata.serviceId === "cv-builder") {
+          const live = await stripe.paymentIntents.retrieve(paymentIntent.id);
+          if (live.status !== "requires_payment_method") break;
+        }
         await handleFailedPaymentIntent(
           stripe,
           paymentIntent

@@ -1,7 +1,13 @@
 import {
   sendInvoice,
   checkAccess,
+  sendBillingNotice,
 } from "@/lib/billingMail";
+
+export async function noticeStep(notice) {
+  "use step";
+  await sendBillingNotice(notice);
+}
 
 // ==========================================
 // INVOICE EMAIL

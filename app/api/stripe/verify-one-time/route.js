@@ -1,3 +1,4 @@
+import { confirmCvPurchase } from "@/lib/cvCheckout";
 import { scheduleAccess, queueVerifiedInvoice } from "@/lib/billingQueue";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
@@ -187,7 +188,7 @@ export async function POST(req) {
     }
 
     const paymentIntent =
-      await stripe.paymentIntents.retrieve(paymentIntentId);
+      await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] });
 
     const metadata = paymentIntent.metadata || {};
     if (metadata.serviceId === "cover-letter") return jsonError("Invalid CV purchase.", 403);
@@ -416,11 +417,12 @@ export async function POST(req) {
     ===================================================== */
 
     if (isCvBuilderPlan) {
-      const paidAt = paymentIntent.created
-        ? new Date(
-            paymentIntent.created * 1000
-          )
-        : now;
+      const charge = paymentIntent.latest_charge;
+      if (!charge?.paid || !charge.captured || charge.refunded || charge.disputed ||
+          !(paymentIntent.amount_received > 0) || !charge.created) {
+        return jsonError("Unable to confirm the one-time charge.", 409);
+      }
+      const paidAt = new Date(charge.created * 1000);
 
       const accessExpiresAt =
         addDays(paidAt, 3);
@@ -432,30 +434,21 @@ export async function POST(req) {
       if (accessExpiresAt <= now || (user.subscriptionStartDate && +user.subscriptionStartDate > +paidAt)) {
         return jsonError("This purchase has expired or been replaced.",409);
       }
-      /*
-        A later one-time purchase replaces an existing
-        subscription and gives three days of access.
-      */
-      if (user?.stripeSubscriptionId) {
-        try {
-          await stripe.subscriptions.cancel(
-            user.stripeSubscriptionId
-          );
-        } catch (error) {
-          console.log(
-            "Old subscription cancellation skipped:",
-            error?.message
-          );
-        }
+      if (!await confirmCvPurchase(stripe, user, paymentIntent)) {
+        return jsonError("The payment is pending or superseded.", 409);
       }
 
-      const updatedUser =
-        await User.findByIdAndUpdate(
-          user._id,
+      let updatedUser = user.stripePaymentIntentId === paymentIntent.id ? user : await User.findOneAndUpdate(
+          {
+            _id: user._id,
+            stripeSubscriptionId: user.stripeSubscriptionId || { $in: ["", null] },
+            stripePaymentIntentId: user.stripePaymentIntentId || { $in: ["", null] },
+          },
           {
             $set: {
               stripeCustomerId,
 
+              cancelAtPeriodEnd: false, cancellationDate: null, renewalVersion: 0,
               plan: "one-time",
               planType: "one-time",
               accessType: "one-time",
@@ -463,8 +456,8 @@ export async function POST(req) {
               paymentStatus: "paid",
               lastPaymentStatus: "paid",
               oneTimeAccessStatus: "active",
-                downloadLimit: 1,
-  ...(user.stripePaymentIntentId !== paymentIntent.id ? {downloadUsed:0} : {}),
+              downloadLimit: 1,
+              downloadUsed: 0,
 
               /*
                 These values are retained for compatibility
@@ -495,6 +488,7 @@ export async function POST(req) {
             */
             $unset: {
               cvBuilderOfferStartedAt: "",
+              dashboardCVDownload: "",
             },
           },
           {
@@ -503,6 +497,7 @@ export async function POST(req) {
           }
         );
 
+      updatedUser ??= await User.findOne({ _id: user._id, stripePaymentIntentId: paymentIntent.id });
       if (!updatedUser) {
         return jsonError(
           "Unable to activate CV Builder access.",

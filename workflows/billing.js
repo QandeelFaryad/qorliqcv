@@ -4,7 +4,13 @@ import {
   invoiceStep,
   reminderStep,
   expiryStep,
+  noticeStep,
 } from "./billingSteps";
+
+export async function noticeWorkflow(notice) {
+  "use workflow";
+  await noticeStep(notice);
+}
 
 // ==========================================
 // PAYMENT SUCCESS INVOICE

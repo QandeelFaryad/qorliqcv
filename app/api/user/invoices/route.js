@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { validInvoiceLink } from "@/lib/invoiceLink";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/authOptions";
@@ -6,7 +7,7 @@ import { connectDB } from "@/lib/mongodb";
 
 import User from "@/models/User";
 
-import { directInvoice } from "@/lib/directInvoice";
+import { directInvoice, subscriptionInvoiceDetails } from "@/lib/directInvoice";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -227,21 +228,18 @@ function isValidOrigin(request) {
 // =========================================================
 
 function directRow(paymentIntent, user) {
-  if (!paymentIntent) {
+  if (!user.stripeCustomerId || idOf(paymentIntent?.customer) !== user.stripeCustomerId ||
+      paymentIntent?.metadata?.userId !== String(user._id)) {
     return null;
   }
+  return paidPaymentRow(paymentIntent);
+}
 
+function paidPaymentRow(paymentIntent) {
   const metadata =
     paymentIntent.metadata || {};
 
-  // Verify payment and ownership
-
   if (
-    !user.stripeCustomerId ||
-
-    idOf(paymentIntent.customer) !==
-      user.stripeCustomerId ||
-
     paymentIntent.status !== "succeeded" ||
 
     !(paymentIntent.amount_received > 0) ||
@@ -252,9 +250,7 @@ function directRow(paymentIntent, user) {
 
     !metadata.planId ||
 
-    !metadata.serviceId ||
-
-    metadata.userId !== String(user._id)
+    !metadata.serviceId
   ) {
     return null;
   }
@@ -383,11 +379,7 @@ async function stripeRow(
       invoice.currency
     ),
 
-    action: invoice.invoice_pdf
-      ? "Download PDF"
-      : invoice.hosted_invoice_url
-        ? "View invoice"
-        : null,
+    action: "Download PDF",
   };
 }
 
@@ -467,41 +459,51 @@ async function getAuthorizedInvoice(
 // STRIPE SUBSCRIPTION INVOICE DOWNLOAD
 // =========================================================
 
-function downloadStripeInvoice(invoice) {
-  const link =
-    invoice.invoice_pdf ||
-    invoice.hosted_invoice_url;
+async function downloadStripeInvoice(invoice) {
+  if (invoice.status !== "paid" || !(invoice.amount_paid > 0)) return missingInvoice();
 
-  if (!link) {
-    return missingInvoice();
-  }
-
-  let url;
-
-  try {
-    url = new URL(link);
-  } catch {
-    return missingInvoice();
-  }
-
-  // Allow official Stripe HTTPS URLs only
-
-  if (
-    url.protocol !== "https:" ||
-    !url.hostname.endsWith(".stripe.com")
-  ) {
-    return missingInvoice();
-  }
-
-  return new Response(null, {
-    status: 303,
-
+  // A hosted invoice can expire, redirect to a sign-in page or be unavailable.
+  // Use the paid invoice snapshot, never the customer's current plan or balance.
+  const original = invoice.invoice_pdf && await fetchStripePdf(invoice);
+  const pdf = original || directInvoice(subscriptionInvoiceDetails(invoice, money));
+  const number = (invoice.number || invoice.id).replace(/[^a-zA-Z0-9_-]/g, "_");
+  return new Response(new Uint8Array(pdf), {
     headers: {
       ...headers,
-
-      Location: url.href,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'attachment; filename="' + number + '.pdf"',
+      "X-Robots-Tag": "noindex, nofollow",
     },
   });
+}
+
+async function fetchStripePdf(invoice) {
+  try {
+    let url = new URL(invoice.invoice_pdf);
+    const signal = AbortSignal.timeout(6000);
+    // Keep Stripe's temporary URLs server-side and validate every redirect.
+    for (let hop = 0; hop <= 3; hop++) {
+      if (url.protocol !== "https:" || !url.hostname.endsWith(".stripe.com") ||
+          url.port || url.username || url.password) return null;
+
+      const response = await fetch(url, { redirect: "manual", cache: "no-store", signal });
+      const location = response.headers.get("location");
+      if (location && [301, 302, 303, 307, 308].includes(response.status)) {
+        await response.body?.cancel();
+        url = new URL(location, url);
+        continue;
+      }
+      if (response.status !== 200) break;
+      const data = Buffer.from(await response.arrayBuffer());
+      if (!data.subarray(0, 5).equals(Buffer.from("%PDF-")) ||
+          !data.subarray(-1024).includes("%%EOF")) break;
+
+      return data;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 // =========================================================
@@ -529,6 +531,7 @@ function downloadDirectInvoice(
     email:
       paymentIntent.receipt_email ||
       metadata.email ||
+      metadata.billingEmail ||
       "",
 
     item: row.item,
@@ -576,6 +579,24 @@ function downloadDirectInvoice(
 
 export async function GET(request) {
   try {
+    const query = new URL(request.url).searchParams;
+    // An email link authorizes only its signed, paid Stripe invoice.
+    if (query.has("signature")) {
+      if (!validInvoiceLink(query)) return fail("Invalid or expired invoice link.", 403);
+      const stripe = getStripe();
+      if (!stripe) return fail("Billing is temporarily unavailable.", 503);
+      const id = query.get("id");
+      if (id.startsWith("pi_")) {
+        const payment = await stripe.paymentIntents.retrieve(id, { expand: ["latest_charge"] });
+        if (payment.metadata?.serviceId !== "cv-builder" ||
+            payment.latest_charge?.refunded || payment.latest_charge?.disputed) return missingInvoice();
+        const row = paidPaymentRow(payment);
+        return row ? downloadDirectInvoice(payment, row) : missingInvoice();
+      }
+      const invoice = await stripe.invoices.retrieve(id);
+      return await downloadStripeInvoice(invoice);
+    }
+
     // =====================================================
     // AUTHENTICATION
     // =====================================================

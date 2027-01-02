@@ -5,6 +5,8 @@ import Stripe from "stripe";
 import { authOptions } from "@/lib/authOptions";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
+import { periodEnd, renewalFields } from "@/lib/billingAccess";
+import { scheduleAccess, syncRenewal } from "@/lib/billingQueue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,30 +19,6 @@ function jsonError(message, status = 400) {
     },
     { status }
   );
-}
-
-function getSubscriptionEndDate(subscription) {
-  const periods = [
-    subscription?.current_period_end,
-
-    ...(subscription?.items?.data || []).map(
-      (item) => item.current_period_end
-    ),
-  ].filter(
-    (value) =>
-      Number.isFinite(Number(value)) &&
-      Number(value) > 0
-  );
-
-  if (!periods.length) {
-    return null;
-  }
-
-  const endTimestamp = Math.min(
-    ...periods.map(Number)
-  );
-
-  return new Date(endTimestamp * 1000);
 }
 
 export async function POST(request) {
@@ -65,6 +43,13 @@ export async function POST(request) {
     // ==========================================
     // 2. VERIFY AUTHENTICATION
     // ==========================================
+
+    const body = request.body ? await request.json().catch(() => null) : {};
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        !["cancel", "reactivate"].includes(body.action === undefined ? "cancel" : body.action)) {
+      return jsonError("Invalid renewal action.", 400);
+    }
+    const cancel = body.action !== "reactivate";
 
     const session = await getServerSession(
       authOptions
@@ -100,6 +85,7 @@ export async function POST(request) {
           "hasActiveSubscription",
           "subscriptionEndDate",
           "accessExpiresAt",
+          "renewalVersion",
           "cancelAtPeriodEnd",
           "cancellationDate",
           "downloadLimit",
@@ -149,6 +135,9 @@ export async function POST(request) {
       );
     }
 
+    if (body.subscriptionId && body.subscriptionId !== user.stripeSubscriptionId) {
+      return jsonError("The subscription has changed. Refresh billing.", 409);
+    }
     if (!user.stripeCustomerId) {
       return jsonError(
         "Stripe customer information is missing.",
@@ -221,149 +210,45 @@ export async function POST(request) {
       );
     }
 
-    const endDate =
-      getSubscriptionEndDate(subscription);
-
-    if (
-      !endDate ||
-      endDate.getTime() <= Date.now()
-    ) {
-      return jsonError(
-        "A valid future subscription expiry date could not be verified.",
-        409
-      );
+    const end = periodEnd(subscription);
+    if (!Number.isFinite(end) || end <= Date.now() ||
+        end !== user.subscriptionEndDate?.getTime()) {
+      return jsonError("Your paid period has changed. Refresh billing.", 409);
     }
 
-    // ==========================================
-    // 8. CANCEL AUTO-RENEWAL ONLY
-    // ==========================================
-
-    if (!subscription.cancel_at_period_end) {
-      try {
-        subscription =
-          await stripe.subscriptions.update(
-            subscription.id,
-            {
-              cancel_at_period_end: true,
-            }
-          );
-      } catch (error) {
-        console.error(
-          "Stripe cancellation scheduling failed:",
-          error?.type || error?.name
-        );
-
-        return jsonError(
-          "Unable to schedule subscription cancellation. Please retry.",
-          502
-        );
+    const changing = renewalFields(subscription).cancelAtPeriodEnd !== cancel;
+    if (changing) {
+      if (body.version !== undefined && body.version !== (user.renewalVersion || 0)) {
+        return jsonError("Renewal settings changed. Refresh billing.", 409);
       }
-    }
-
-    // ==========================================
-    // 9. UPDATE USER MODEL
-    // ==========================================
-
-    /*
-      IMPORTANT:
-
-      Do not change:
-
-      - plan
-      - planType
-      - accessType
-      - subscriptionStatus
-      - hasActiveSubscription
-      - stripeSubscriptionId
-      - subscriptionStartDate
-      - subscriptionEndDate
-      - accessExpiresAt
-      - paymentStatus
-      - downloadLimit
-      - downloadUsed
-
-      The user must retain access until expiry.
-    */
-
-    const updatedUser =
-      await User.findOneAndUpdate(
-        {
-          _id: userId,
-          stripeSubscriptionId: subscription.id,
-        },
-        {
-          $set: {
-            cancelAtPeriodEnd: true,
-            cancellationDate: endDate,
-          },
-        },
-        {
-          new: true,
-          runValidators: true,
-        }
-      )
-        .select(
-          [
-            "plan",
-            "subscriptionStatus",
-            "hasActiveSubscription",
-            "subscriptionEndDate",
-            "accessExpiresAt",
-            "downloadLimit",
-            "downloadUsed",
-            "cancelAtPeriodEnd",
-            "cancellationDate",
-          ].join(" ")
-        )
-        .lean();
-
-    if (!updatedUser) {
-      return jsonError(
-        "Cancellation was scheduled on Stripe, but your account changed. Please refresh billing.",
-        409
+      const result = await stripe.subscriptions.update(
+        subscription.id,
+        { cancel_at_period_end: cancel },
+        { idempotencyKey: ["renewal", subscription.id, end, user.renewalVersion || 0, cancel].join(":") }
       );
+      subscription = result;
+    }
+    if (renewalFields(subscription).cancelAtPeriodEnd !== cancel || periodEnd(subscription) !== end) {
+      return jsonError("Unable to confirm renewal settings. Refresh billing.", 409);
     }
 
-    // ==========================================
-    // 10. SUCCESS RESPONSE
-    // ==========================================
-
+    const updated = await syncRenewal(user, subscription, changing || user.cancelAtPeriodEnd !== cancel);
+    if (!updated) return jsonError("Subscription changed. Refresh billing.", 409);
+    await scheduleAccess(updated);
     return NextResponse.json({
       success: true,
-
-      message:
-        "Automatic renewal has been cancelled. You can continue downloading CVs until your current paid period ends, subject to your remaining download limit.",
-
-      cancelAtPeriodEnd: true,
-
-      cancellationDate: endDate,
-
-      accessEndsAt: endDate,
-
-      subscriptionStatus:
-        updatedUser.subscriptionStatus,
-
-      hasAccess:
-        updatedUser.hasActiveSubscription === true &&
-        endDate.getTime() > Date.now(),
-
-      downloadLimit:
-        updatedUser.downloadLimit,
-
-      downloadUsed:
-        updatedUser.downloadUsed,
-
-      user: updatedUser,
+      message: cancel ? "Automatic renewal disabled." : "Automatic renewal enabled.",
+      cancelAtPeriodEnd: cancel,
+      cancellationDate: updated.cancellationDate,
+      renewalVersion: updated.renewalVersion,
+      accessEndsAt: updated.subscriptionEndDate,
+      subscriptionStatus: updated.subscriptionStatus,
+      hasAccess: updated.hasActiveSubscription && end > Date.now(),
+      downloadLimit: updated.downloadLimit,
+      downloadUsed: updated.downloadUsed,
     });
   } catch (error) {
-    console.error(
-      "Subscription cancellation error:",
-      error?.name
-    );
-
-    return jsonError(
-      "Unable to schedule subscription cancellation.",
-      500
-    );
+    console.error("Subscription renewal update failed:", error.name);
+    return jsonError("Unable to update renewal. Please refresh billing and retry.", 502);
   }
 }

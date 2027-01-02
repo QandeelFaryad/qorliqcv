@@ -207,6 +207,11 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    cancelAtPeriodEnd: Boolean,
+    cancellationDate: Date,
+    renewalVersion: { type: Number, default: 0 },
+    lastAccessEndedAt: Date,
+
     subscriptionEndDate: {
       type: Date,
       default: null,

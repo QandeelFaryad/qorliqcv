@@ -6,6 +6,7 @@ import { pricingPlans } from "@/lib/pricingPlans";
 import { authOptions } from "@/lib/authOptions";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
+import { reserveCvCheckout, bindCvCheckout } from "@/lib/cvCheckout";
 import ServiceOrder from "@/models/ServiceOrder";
 
 export const runtime = "nodejs";
@@ -246,6 +247,12 @@ async function validateSubscriptionPrice({
     The expanded product should normally be an object.
     If Stripe returns only the ID, retrieve the full product.
   */
+  const { interval, interval_count: count } = stripePrice.recurring;
+  const months = interval === "year" ? count * 12 : interval === "month" ? count : 0;
+  if (months !== { "3-months": 3, "6-months": 6, annual: 12 }[selectedPlan.id]) {
+    throw Object.assign(new Error("Stripe billing interval does not match the selected plan."), { statusCode: 400 });
+  }
+
   let stripeProduct = stripePrice.product;
 
   if (typeof stripeProduct === "string") {
@@ -346,7 +353,6 @@ async function getSubscriptionSecrets({
       {
         expand: [
           "confirmation_secret",
-          "payment_intent",
         ],
       }
     );
@@ -514,7 +520,7 @@ export async function POST(req) {
 
     if (isCvBuilderPlan) {
       user = await User.findOne({ email: customerEmail })
-        .select("_id stripeCustomerId billingDetails");
+        .select("_id stripeCustomerId billingDetails stripeSubscriptionId subscriptionEndDate stripePaymentIntentId accessExpiresAt paymentStatus downloadLimit downloadUsed lastAccessEndedAt");
 
       if (!user) {
         return jsonError(
@@ -543,11 +549,9 @@ export async function POST(req) {
     if (isSubscription && !priceId) {
       return jsonError("The Stripe subscription price is missing.", 500);
     }
-    // Keep idempotency scoped to this authenticated purchase and operation.
-    const attempt = isCvBuilderPlan && typeof body.attemptId === "string" &&
-      /^[a-f0-9-]{36}$/i.test(body.attemptId) ? body.attemptId : "";
-    const requestOptions = op => attempt
-      ? { idempotencyKey: `cv:${user._id}:${op}:${attempt}` } : {};
+    const checkout = isCvBuilderPlan ? await reserveCvCheckout(stripe, user, planId) : null;
+    const requestOptions = op => checkout
+      ? { idempotencyKey: `cv:${user._id}:${op}:${checkout.key}` } : {};
     const customerFields = {
       email: customerEmail, name: fullName, phone, address: buildAddress(customerDetails)
     };
@@ -632,6 +636,7 @@ export async function POST(req) {
     }
 
     const metadata = {
+      ...(checkout ? { cvCheckoutKey: checkout.key } : {}),
       userId:
         user?._id?.toString() || "",
 
@@ -697,7 +702,7 @@ export async function POST(req) {
       const { stripePrice } = priceResult;
 
       const subscription =
-        await stripe.subscriptions.create({
+        checkout.payment ?? await stripe.subscriptions.create({
           customer: stripeCustomerId,
 
           collection_method:
@@ -726,10 +731,10 @@ export async function POST(req) {
 
           expand: [
             "latest_invoice.confirmation_secret",
-            "latest_invoice.payment_intent",
             "pending_setup_intent",
           ],
         }, requestOptions("subscription"));
+      await bindCvCheckout(user, checkout, subscription.id);
 
       const secrets =
         await getSubscriptionSecrets({
@@ -900,7 +905,7 @@ export async function POST(req) {
     }
 
     const paymentIntent =
-      await stripe.paymentIntents.create({
+      checkout?.payment ?? await stripe.paymentIntents.create({
         amount,
         currency: "gbp",
 
@@ -932,6 +937,7 @@ export async function POST(req) {
             ),
         },
       }, requestOptions("payment"));
+    if (checkout) await bindCvCheckout(user, checkout, paymentIntent.id);
 
     if (!paymentIntent.client_secret) {
       if (serviceOrderId) {

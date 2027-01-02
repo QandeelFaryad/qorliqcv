@@ -671,6 +671,7 @@ function ProfileMenuLink({
 }) {
   return (
     <Link
+      data-qd-action="item"
       href={href}
       onClick={onClick}
       className="
@@ -1429,6 +1430,7 @@ export default function DashboardHeader({
                     >
                       <div>
                         <h2
+                          data-qd-title=""
                           className="
                             text-[14px]
                             font-semibold
@@ -1450,6 +1452,7 @@ export default function DashboardHeader({
                       </div>
 
                       <button
+                        data-qd-action="icon"
                         type="button"
                         aria-label="Refresh notifications"
                         disabled={
@@ -1539,6 +1542,7 @@ export default function DashboardHeader({
                           </p>
 
                           <Link
+                            data-qd-action="link"
                             href="/login"
                             className="
                               mt-3
@@ -1561,6 +1565,7 @@ export default function DashboardHeader({
                           </p>
 
                           <button
+                            data-qd-action="link"
                             type="button"
                             onClick={() =>
                               setReloadKey(
@@ -1586,6 +1591,7 @@ export default function DashboardHeader({
 
                             return (
                               <Link
+                                data-qd-action="item"
                                 key={notification.id}
                                 href={notification.href}
                                 onClick={() =>
@@ -1743,6 +1749,7 @@ export default function DashboardHeader({
                       !activityError &&
                       notifications.length > 6 && (
                         <button
+                          data-qd-action="item"
                           type="button"
                           onClick={() =>
                             setShowAll(
@@ -1964,6 +1971,7 @@ export default function DashboardHeader({
 
                         <div className="min-w-0">
                           <p
+                            data-qd-title=""
                             title={user.name}
                             className="
                               truncate
@@ -2038,6 +2046,7 @@ export default function DashboardHeader({
                           )}
 
                           <button
+                            data-qd-action="remove"
                             type="button"
                             onClick={handleLogout}
                             disabled={loggingOut}
@@ -2093,6 +2102,7 @@ export default function DashboardHeader({
                           "Loading account..."
                         ) : (
                           <Link
+                            data-qd-action="link"
                             href="/login"
                             className="
                               font-semibold

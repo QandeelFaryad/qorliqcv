@@ -11,7 +11,7 @@ export async function GET() {
   if (!session?.user?.id) return Response.json({ success: false }, { status: 401 });
   await connectDB();
   const user = await User.findById(session.user.id)
-    .select("plan subscriptionStatus oneTimeAccessStatus accessExpiresAt subscriptionEndDate paymentStatus lastPaymentStatus stripeSubscriptionId stripePaymentIntentId")
+    .select("plan cancelAtPeriodEnd subscriptionStatus oneTimeAccessStatus accessExpiresAt subscriptionEndDate paymentStatus lastPaymentStatus stripeSubscriptionId stripePaymentIntentId")
     .lean();
   if (!user) return Response.json({ success: false }, { status: 404 });
   const subscriptions = await dashboardSubscriptions(user);

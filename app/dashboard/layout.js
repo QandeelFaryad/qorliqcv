@@ -8,7 +8,9 @@ import {
 } from "react";
 
 import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 import DashboardSidebar from "@/components/customer-dashboard/DashboardSidebar";
 import DashboardHeader from "@/components/customer-dashboard/DashboardHeader";
@@ -56,8 +58,42 @@ const demoNotifications = [
    DASHBOARD LAYOUT
 ========================================= */
 
+function DashboardLogin({ theme }) {
+  const pathname = usePathname();
+  const dialog = useRef(null);
+
+  useEffect(() => {
+    const popup = dialog.current;
+    popup.showModal();
+    return () => popup.close();
+  }, []);
+
+  return (
+    <div className="q-dashboard" data-theme={theme}>
+      <dialog
+        ref={dialog}
+        aria-labelledby="dashboard-login-title"
+        onCancel={event => event.preventDefault()}
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-[var(--qd-radius-lg)] border border-[var(--qd-border)] bg-[var(--qd-surface)] p-7 text-center text-[var(--qd-text-primary)] shadow-[var(--qd-shadow-popover)] backdrop:bg-[var(--qd-overlay)]"
+      >
+        <p data-qd-title="" id="dashboard-login-title" className="text-xl font-semibold">
+          You are not logged in
+        </p>
+        <Link
+          data-qd-action="primary"
+          href={{ pathname: "/login", query: { callbackUrl: pathname } }}
+          className="qd-btn qd-btn-primary mt-6 w-full"
+        >
+          Login
+        </Link>
+      </dialog>
+    </div>
+  );
+}
+
 export default function CustomerDashboardLayout({ children }) {
   const router = useRouter();
+  const { status, data: session } = useSession();
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] =
     useState(false);
@@ -271,6 +307,11 @@ export default function CustomerDashboardLayout({ children }) {
   /* =========================================
      RENDER
   ========================================= */
+
+  if (status === "loading") return null;
+  if (status !== "authenticated" || !session?.user) {
+    return <DashboardLogin theme={theme} />;
+  }
 
   return (
     <div

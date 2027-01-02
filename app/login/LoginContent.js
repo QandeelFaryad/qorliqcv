@@ -663,6 +663,10 @@ export default function LoginContent() {
   const router = useRouter();
 
   const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl") || "";
+  const dashboardPath = /^\/dashboard(?:\/[a-z0-9-]+)*\/?$/.test(callbackUrl)
+    ? callbackUrl
+    : "";
 
   const {
     data: session,
@@ -879,6 +883,11 @@ const resetOTP = () => {
         return;
       }
 
+      if (dashboardPath) {
+        router.replace(dashboardPath);
+        return;
+      }
+
       // Selected template
 
       const selectedTemplate =
@@ -929,6 +938,7 @@ const resetOTP = () => {
       router,
       template,
       cvId,
+      dashboardPath,
     ]
   );
 
@@ -1041,6 +1051,7 @@ const resetOTP = () => {
                 {
                   template,
                   cvId,
+                  callbackUrl: dashboardPath,
                 }
               ),
           }

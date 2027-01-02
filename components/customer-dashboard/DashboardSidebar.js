@@ -587,12 +587,12 @@ function SidebarSubscription({
         </p>
 
         {planLoading || planError || !subscriptions.length ? (
-          <h3 className="mt-1 break-words text-[15px] font-semibold leading-[1.5] tracking-[-0.025em] text-[var(--qd-text-primary)]">
+          <h3 className="mt-1 break-words text-[14px]! font-semibold leading-[1.5] tracking-[-0.025em] text-[var(--qd-text-primary)]">
             {planLoading ? "Loading plan..." : planError ? "Plan unavailable" : "No paid subscriptions"}
           </h3>
         ) : subscriptions.map(product => (
           <div key={product.serviceId} className="mt-1 [&+div]:mt-3">
-            <h3 className="break-words text-[15px] font-semibold leading-[1.5] tracking-[-0.025em] text-[var(--qd-text-primary)]">
+            <h3 className="break-words text-[14px]! font-semibold leading-[1.5] tracking-[-0.025em] text-[var(--qd-text-primary)]">
               {product.name}
             </h3>
             <p className="text-[12px] leading-[1.7] text-[var(--qd-text-secondary)]">
@@ -638,6 +638,7 @@ function SidebarSubscription({
         }}
       >
      <Link
+       data-qd-action="drawer"
   href="/pricing"
   onClick={onNavigate}
   className="
@@ -653,8 +654,7 @@ function SidebarSubscription({
     text-[13px]
     font-semibold
 
-    !text-white
-    [.q-dashboard[data-theme=dark]_&]:!text-[#061747]
+    text-[var(--qd-primary-text)]
 
     transition-all
     duration-200
@@ -1010,6 +1010,7 @@ export default function DashboardSidebar({
           {/* MOBILE CLOSE */}
 
           <motion.button
+            data-qd-action="icon"
             type="button"
             aria-label="Close menu"
             onClick={onMobileClose}

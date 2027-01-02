@@ -79,7 +79,6 @@ const EASE = [0.22, 1, 0.36, 1];
 
 /* Same heading sizes as the dashboard home page. */
 const headingSize = {
-  popup: { fontSize: "clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem)", lineHeight: 1.3 },
   hero: { fontSize: "clamp(2.0625rem, 1.6rem + 2vw, 2.875rem)", lineHeight: 1.2 },
   section: { fontSize: "clamp(1.3125rem, 1.15rem + 0.7vw, 1.625rem)", lineHeight: 1.3 },
   item: { fontSize: "1rem", lineHeight: 1.4 },
@@ -2263,6 +2262,7 @@ function MobileActionMenu({
             {/* EDIT */}
 
             <Link
+              data-qd-action="item"
               ref={firstItemRef}
               href={editHref}
               role="menuitem"
@@ -2301,6 +2301,7 @@ function MobileActionMenu({
 
             {DownloadPDF && (
               <DownloadPDF
+                data-qd-action="item"
                 cvId={cv.id}
                 role="menuitem"
                 title="Download PDF"
@@ -2339,6 +2340,7 @@ function MobileActionMenu({
 
             {workspace !== cvWorkspace && (
               <Link
+                data-qd-action="item"
                 href={previewHref}
                 role="menuitem"
                 onClick={() => setOpen(false)}
@@ -2362,6 +2364,7 @@ function MobileActionMenu({
             {/* DELETE */}
 
             <button
+              data-qd-action="remove"
               type="button"
               role="menuitem"
               onClick={() => {
@@ -3083,6 +3086,7 @@ function DeleteConfirmationModal({
           </div>
 
           <button
+            data-qd-action="icon"
             type="button"
             onClick={onCancel}
             disabled={deleting}
@@ -3118,8 +3122,8 @@ function DeleteConfirmationModal({
         {/* TITLE */}
 
         <h2
+          data-qd-title=""
           id={titleId}
-          style={headingSize.popup}
           className="mt-6 font-semibold tracking-[-0.03em] text-[var(--qd-text-primary)]"
         >
           Delete this {singular}?
@@ -3138,7 +3142,7 @@ function DeleteConfirmationModal({
             text-[var(--qd-text-secondary)]
           "
         >
-          You're about to permanently delete this
+          You&apos;re about to permanently delete this
           {singular} from your workspace.
         </p>
 
@@ -3272,6 +3276,7 @@ function DeleteConfirmationModal({
           {/* CANCEL */}
 
           <button
+            data-qd-action="secondary"
             ref={cancelRef}
             type="button"
             onClick={onCancel}
@@ -3312,6 +3317,7 @@ function DeleteConfirmationModal({
           {/* CONFIRM DELETE */}
 
           <button
+            data-qd-action="danger"
             type="button"
             onClick={onConfirm}
             disabled={deleting}
@@ -3510,12 +3516,8 @@ function CVNotification({
 
         <div className="min-w-0 flex-1">
           <h3
-            className="
-              text-[13px]
-              font-semibold
-
-              text-[var(--qd-text-primary)]
-            "
+            data-qd-title=""
+            className="font-semibold text-[var(--qd-text-primary)]"
           >
             {success
               ? "Success"
@@ -3541,6 +3543,7 @@ function CVNotification({
         {/* CLOSE */}
 
         <button
+          data-qd-action="icon"
           type="button"
           aria-label="Dismiss notification"
           onClick={onDismiss}
@@ -3912,15 +3915,15 @@ function EmptyState({
       </div>
 
       <h2
-        className="
+        className={`
           mt-5
 
-          text-[19px]
+          ${isFiltered ? "text-[19px]" : "text-[16px]!"}
           font-semibold
           tracking-[-0.035em]
 
           text-[var(--qd-text-primary)]
-        "
+        `}
       >
         {isFiltered
           ? "No matching " + workspace.plural

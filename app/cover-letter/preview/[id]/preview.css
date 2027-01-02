@@ -143,8 +143,54 @@ html:has(.cl-final) {overflow:hidden}
   .cl-final-template {grid-area:2/1;min-width:0;padding:6px 12px;border:0}
   .cl-final-grid {display:flex;gap:12px;align-items:start}
   .cl-final-grid button {flex:0 0 clamp(60px,10dvh,95px);font-size:11px}
-  .cl-final-grid span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cl-final-grid button > span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cl-final-grid .cl-thumb {margin-bottom:4px}
+
+  /* Keep sample names proportional to the thumbnail, including the inline-sized classic header. */
+  .cl-final-grid .cl-thumb header h3 {
+    font-size:5.2cqw !important;
+    line-height:1.15;
+    overflow-wrap:anywhere;
+  }
+
+  /* The on-screen sheet can grow vertically. The separate print sheet keeps its A4 sizing. */
+  .cl-final-sheet .cover-letter-document header h3 {
+    font-size:clamp(16px,5.2cqw,32px) !important;
+    line-height:1.18;
+    text-wrap:balance;
+  }
+  .cl-final-sheet header :is(p, p span) {
+    font-size:max(11px,2.25cqw);
+    line-height:1.5;
+  }
+  .cl-final-sheet header h3 + p {
+    font-size:max(12px,2.7cqw);
+    margin-top:max(5px,1cqw);
+  }
+
+  /* Recipient and date */
+  .cl-final-sheet header + div {
+    flex-wrap:wrap;
+    row-gap:8px;
+    margin-bottom:max(16px,5cqw);
+  }
+  .cl-final-sheet header + div > :is(div,p) {
+    font-size:max(12px,2.3cqw) !important;
+    line-height:1.5;
+  }
+  .cl-final-sheet header + div p {line-height:1.5}
+
+  /* Inherit the selected line spacing for plain and formatted paragraphs. */
+  .cl-final-sheet .cover-letter-document > div > div:last-child {
+    font-size:max(14px,2.55cqw) !important;
+  }
+  .cl-final-sheet .cover-letter-document > div > div:last-child p {
+    line-height:inherit;
+  }
+  .cl-final-sheet .cover-letter-document > div > div:last-child > :not(:last-child),
+  .cl-final-sheet .cl-rendered-body > :is(p,div,ul,ol):not(:last-child) {
+    margin-bottom:max(0.75em,2cqw);
+  }
   .cl-final-bar {padding:16px;background:var(--brand);color:var(--on-brand)}
   .cl-final-bar h1 {display:block;font-weight:600;line-height:1.5;font-size:16px;margin:0}
   .cl-final-bar [role=status] {position:static;transform:none;font-size:13px;gap:4px}

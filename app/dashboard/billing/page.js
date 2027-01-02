@@ -42,7 +42,7 @@ import {
 // API ROUTES
 // ============================================
 
-const ACCESS_API = "/api/user/access";
+const ACCESS_API = "/api/user/access?renewal=1";
 
 const BILLING_API = "/api/user/billing";
 
@@ -279,7 +279,7 @@ function normalizeBilling(data) {
   };
 
   const endDate = isFree
-    ? null
+    ? user.lastAccessEndedAt || null
     : billing.endDate ||
       user.accessExpiresAt ||
       user.subscriptionEndDate ||
@@ -298,7 +298,7 @@ function normalizeBilling(data) {
     );
 
   const status = isFree
-    ? "inactive"
+    ? user.lastAccessEndedAt ? "expired" : "inactive"
     : expired
       ? "expired"
       : billing.status ||
@@ -397,28 +397,9 @@ function normalizeBilling(data) {
   const finalStatus =
     String(status).toLowerCase();
 
-  const canCancel =
-    !cancelAtPeriodEnd &&
-    !isOneTime &&
-    !isFree &&
-    ![
-      "inactive",
-      "canceled",
-      "cancelled",
-      "expired",
-      "incomplete_expired",
-    ].includes(finalStatus) &&
-    Boolean(
-      user.stripeSubscriptionId ||
-      user.hasActiveSubscription ||
-      [
-        "active",
-        "trialing",
-        "past_due",
-        "unpaid",
-        "paused",
-      ].includes(finalStatus)
-    );
+  const canManageRenewal = !isOneTime && !isFree && !expired &&
+    Boolean(user.stripeSubscriptionId) && Number.isFinite(endTime) &&
+    ["active", "trialing"].includes(finalStatus);
 
   const rawInvoices =
     billing.invoices ??
@@ -440,7 +421,9 @@ function normalizeBilling(data) {
 
     isFree,
 
-    canCancel,
+    canManageRenewal,
+    subscriptionId: user.stripeSubscriptionId,
+    version: user.renewalVersion || 0,
 
     cycle: isFree
       ? "No paid subscription"
@@ -458,7 +441,7 @@ function normalizeBilling(data) {
       billing.paymentStatus ||
       "Not available",
 
-    cancelAtPeriodEnd,
+    cancelAtPeriodEnd: canManageRenewal && cancelAtPeriodEnd,
 
     cancellationDate:
       billing.cancellationDate ||
@@ -505,17 +488,10 @@ async function readResponse(
 // ============================================
 
 function usePortalRoot() {
-  const [root, setRoot] = useState(null);
-
-  useEffect(() => {
-    setRoot(
-      document.querySelector(
-        ".q-dashboard"
-      ) || document.body
-    );
-  }, []);
-
-  return root;
+  // The billing dialogs mount in response to a client interaction.
+  return typeof document === "undefined"
+    ? null
+    : document.querySelector(".q-dashboard") || document.body;
 }
 
 // ============================================
@@ -546,8 +522,10 @@ function Modal({
 
   const busyRef = useRef(busy);
 
-  closeRef.current = onClose;
-  busyRef.current = busy;
+  useEffect(() => {
+    closeRef.current = onClose;
+    busyRef.current = busy;
+  }, [onClose, busy]);
 
   useEffect(() => {
     const previousOverflow =
@@ -763,6 +741,7 @@ function Modal({
 
           <div className="min-w-0 flex-1">
             <h2
+              data-qd-title=""
               id={titleId}
               className="text-lg font-semibold"
             >
@@ -783,6 +762,7 @@ function Modal({
           </div>
 
           <button
+            data-qd-action="icon"
             type="button"
             onClick={onClose}
             disabled={busy}
@@ -827,7 +807,9 @@ function ErrorToast({
 
   const closeRef = useRef(onClose);
 
-  closeRef.current = onClose;
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -857,7 +839,7 @@ function ErrorToast({
       "
     >
       <motion.div
-        role="alert"
+        role="alert" data-qd-notice="error"
         initial={
           reducedMotion
             ? false
@@ -923,7 +905,7 @@ function ErrorToast({
         {/* ERROR MESSAGE */}
 
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-bold">
+          <p data-qd-title="">
             Something went wrong
           </p>
 
@@ -935,6 +917,7 @@ function ErrorToast({
         {/* CLOSE BUTTON */}
 
         <button
+          data-qd-action="icon"
           type="button"
           onClick={onClose}
           aria-label="Close notification"
@@ -1076,6 +1059,42 @@ const [deleteSuccess, setDeleteSuccess] =
   useState("");
 
 const deleteLock = useRef(false);
+  const downloadLock = useRef(false);
+  const [downloadingId, setDownloadingId] = useState("");
+
+  async function downloadInvoice(invoice) {
+    if (downloadLock.current) return;
+    downloadLock.current = true;
+    setDownloadingId(invoice.id);
+    setError("");
+    try {
+      const response = await fetch("/api/user/invoices?id=" + encodeURIComponent(invoice.id), {
+        cache: "no-store",
+        redirect: "error",
+      });
+      if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "application/pdf") {
+        throw new Error("Invoice unavailable");
+      }
+      const pdf = await response.blob();
+      if (!pdf.size) throw new Error("Empty invoice");
+      const url = URL.createObjectURL(pdf);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = invoice.number.replace(/[^a-zA-Z0-9_-]/g, "_") + ".pdf";
+      document.body.appendChild(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    } catch {
+      setError("Unable to download the invoice PDF. Please try again.");
+    } finally {
+      downloadLock.current = false;
+      setDownloadingId("");
+    }
+  }
 
   // ==========================================
   // LOAD INVOICES
@@ -1576,27 +1595,21 @@ useEffect(() => {
   {/* DOWNLOAD BUTTON */}
 
   {invoice.action ? (
-    <a
-      href={
-        "/api/user/invoices?id=" +
-        encodeURIComponent(invoice.id)
-      }
-      target="_blank"
-      rel="noopener noreferrer"
+    <button
+      type="button"
+      onClick={() => downloadInvoice(invoice)}
+      disabled={Boolean(downloadingId)}
+      aria-busy={downloadingId === invoice.id}
       className={secondary}
-      aria-label={
-        invoice.action +
-        " " +
-        invoice.number
-      }
+      aria-label={invoice.action + " " + invoice.number}
     >
-      <Download
-        size={16}
-        strokeWidth={1.8}
-      />
-
+      {downloadingId === invoice.id ? (
+        <LoaderCircle size={16} strokeWidth={1.8} className="animate-spin" />
+      ) : (
+        <Download size={16} strokeWidth={1.8} />
+      )}
       {invoice.action}
-    </a>
+    </button>
   ) : (
     <span
       className="
@@ -1816,13 +1829,14 @@ useEffect(() => {
 
         <div className="min-w-0 flex-1">
           <p
+            data-qd-title=""
             className="
-              text-[14px]
+              text-[12px]
               font-semibold
               tracking-[-0.015em]
               text-[var(--qd-text-primary)]
 
-              sm:text-[15px]
+              sm:text-[13px]
             "
           >
             Success
@@ -1845,6 +1859,7 @@ useEffect(() => {
         {/* CLOSE BUTTON */}
 
         <button
+          data-qd-action="icon"
           type="button"
           aria-label="Close notification"
           onClick={() => setDeleteSuccess("")}
@@ -1934,6 +1949,7 @@ useEffect(() => {
       "
     >
       <div
+        data-qd-notice="error"
         className="
           qorliq-notice-enter
           pointer-events-auto
@@ -1946,42 +1962,25 @@ useEffect(() => {
           motion-reduce:transition-none
           border-red-200 bg-red-50 text-red-900
         "
-        style={{
-          backgroundColor: "#fef2f2",
-          borderColor: "#fecaca",
-          color: "#7f1d1d",
-        }}
       >
         {/* NOTIFICATION ICON */}
 
         <XCircle
           size={21}
           className="mt-0.5 shrink-0 text-red-600"
-          style={{ color: "#dc2626" }}
         />
 
         {/* NOTIFICATION CONTENT */}
 
         <div className="min-w-0 flex-1">
           <p
-            className="text-[13px] font-bold"
-            style={{
-              fontSize: "13px",
-              fontWeight: 700,
-              color: "#7f1d1d",
-            }}
+            data-qd-title=""
           >
             Something went wrong
           </p>
 
           <p
             className="mt-0.5 text-[13px] leading-relaxed"
-            style={{
-              fontSize: "13px",
-              fontWeight: 400,
-              lineHeight: 1.625,
-              color: "#7f1d1d",
-            }}
           >
             {deleteError}
           </p>
@@ -1990,6 +1989,7 @@ useEffect(() => {
         {/* DISMISS BUTTON */}
 
         <button
+          data-qd-action="icon"
           type="button"
           aria-label="Dismiss notification"
           onClick={() => setDeleteError("")}
@@ -2005,7 +2005,6 @@ useEffect(() => {
         >
           <X
             size={16}
-            style={{ color: "#7f1d1d" }}
           />
         </button>
       </div>
@@ -2022,7 +2021,7 @@ useEffect(() => {
     <Modal
       key="delete-invoice"
   title={
-  <span className="block text-[17px] sm:text-[19px] font-semibold leading-tight tracking-[-0.02em]">
+  <span className="block font-semibold leading-tight tracking-[-0.02em]">
     Remove invoice?
   </span>
 }
@@ -2278,6 +2277,7 @@ useEffect(() => {
           {/* CANCEL */}
 
           <button
+            data-qd-action="secondary"
             type="button"
             disabled={Boolean(deletingId)}
             onClick={() => {
@@ -2292,6 +2292,7 @@ useEffect(() => {
           {/* CONFIRM DELETE */}
 
           <button
+            data-qd-action="danger"
             type="button"
             onClick={handleDeleteInvoice}
             disabled={
@@ -2312,7 +2313,6 @@ useEffect(() => {
 
               text-[13px]
               font-semibold
-              !text-white
 
               transition-all
               duration-200
@@ -2398,6 +2398,7 @@ export default function BillingPage() {
 
   const loadControllerRef =
     useRef(null);
+  const reactivating = Boolean(billing?.cancelAtPeriodEnd);
 
   const busy =
     savingBilling ||
@@ -2531,6 +2532,25 @@ export default function BillingPage() {
       );
     };
   }, [loadBilling]);
+
+  // Refresh an open billing page at the paid-period boundary.
+  useEffect(() => {
+    if (!billing?.endDate || billing.status === "expired") return;
+    const end = Date.parse(billing.endDate);
+    if (!Number.isFinite(end)) return;
+    let timer;
+    function refreshAtExpiry() {
+      const remaining = end - Date.now();
+      if (remaining <= 0) {
+        setShowCancelModal(false);
+        void loadBilling();
+        return;
+      }
+      timer = setTimeout(refreshAtExpiry, Math.min(remaining, 2147483647));
+    }
+    timer = setTimeout(refreshAtExpiry, Math.max(0, Math.min(end - Date.now(), 2147483647)));
+    return () => clearTimeout(timer);
+  }, [billing?.endDate, billing?.status, loadBilling]);
 
   // ==========================================
   // EDIT BILLING
@@ -2716,7 +2736,7 @@ export default function BillingPage() {
   // CANCEL SUBSCRIPTION
   // ==========================================
 
-  async function handleCancelSubscription() {
+  async function handleRenewalChange() {
     if (mutationRef.current) {
       return;
     }
@@ -2742,16 +2762,19 @@ export default function BillingPage() {
           method: "POST",
           credentials: "same-origin",
 
-          headers: {
-            Accept: "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: reactivating ? "reactivate" : "cancel",
+            subscriptionId: billing.subscriptionId,
+            version: billing.version,
+          }),
         }
       );
 
       const data =
         await readResponse(
           response,
-          "Unable to cancel subscription."
+          "Unable to update automatic renewal."
         );
 
       // Keep the paid plan active until expiry.
@@ -2762,34 +2785,25 @@ export default function BillingPage() {
         return {
           ...previous,
 
-          cancelAtPeriodEnd: true,
-
-          cancellationDate:
-            data.cancellationDate ||
-            data.accessEndsAt ||
-            previous.endDate,
-
-          endDate:
-            data.accessEndsAt ||
-            previous.endDate,
-
-          canCancel: false,
+          cancelAtPeriodEnd: data.cancelAtPeriodEnd,
+          cancellationDate: data.cancellationDate,
+          endDate: data.accessEndsAt,
+          version: data.renewalVersion,
         };
       });
 
       setShowCancelModal(false);
 
       setSuccessPopup({
-        title:
-          "Cancellation scheduled!",
-
-        description:
-          "Automatic renewal is disabled. You can continue downloading CVs until your subscription expires, subject to your remaining download quota.",
+        title: reactivating ? "Automatic renewal reactivated" : "Cancellation scheduled!",
+        description: reactivating
+          ? "Your subscription will renew on " + formatDate(data.accessEndsAt) + "."
+          : "Automatic renewal is disabled. You can continue downloading CVs until your subscription expires, subject to your remaining download quota.",
       });
     } catch (error) {
       showError(
         error.message ||
-          "Unable to schedule cancellation."
+          "Unable to update automatic renewal."
       );
     } finally {
       mutationRef.current = false;
@@ -3177,6 +3191,7 @@ export default function BillingPage() {
                           billing.cancellationDate ||
                           billing.endDate
                         )}`
+                      : billing.canManageRenewal ? `Auto-renews on ${formatDate(billing.endDate)}`
                       : `Access / period ends: ${formatDate(
                           billing.endDate
                         )}`}
@@ -3313,45 +3328,69 @@ export default function BillingPage() {
                         ? `Auto-renewal is disabled. Your CV downloads remain available until ${formatDate(
                             billing.endDate
                           )}, subject to your remaining quota.`
-                        : billing.canCancel
+                        : billing.canManageRenewal
                           ? "Cancel automatic renewal without losing access to your current paid period."
                           : "There is no active subscription available to cancel."}
                 </p>
               </div>
 
-              <button
-                type="button"
-                disabled={
-                  !billing.canCancel ||
-                  busy ||
-                  loading ||
-                  !online
-                }
-                onClick={() =>
-                  setShowCancelModal(true)
-                }
-                className="
-                  inline-flex
-                  min-h-11
-                  items-center
-                  justify-center
-                  gap-2
-                  rounded-[10px]
-                  border
-                  border-red-500/25
-                  bg-[var(--qd-surface)]
-                  px-4
-                  text-[13px]
-                  font-semibold
-                  text-red-500
-                  hover:bg-red-500/10
-                  disabled:opacity-40
-                "
-              >
-                <AlertTriangle size={16} />
+            <button
+  type="button"
+  disabled={
+    !billing.canManageRenewal ||
+    busy ||
+    loading ||
+    !online
+  }
+  onClick={() => setShowCancelModal(true)}
+  className={`
+    inline-flex
+    min-h-11
+    items-center
+    justify-center
+    gap-2
+    rounded-[10px]
+    border
+    px-4
+    text-[13px]
+    font-semibold
+    transition-colors
+    duration-200
+    disabled:opacity-40
+    disabled:cursor-not-allowed
 
-                Cancel subscription
-              </button>
+    !text-white
+    dark:!text-black
+
+    ${
+      reactivating
+        ? `
+          border-transparent
+          bg-[#07183f]
+          hover:bg-[#102b61]
+          dark:bg-accent
+          dark:hover:bg-accent/90
+        `
+        : `
+          border-transparent
+          bg-red-600
+          hover:bg-red-700
+          dark:bg-red-400
+          dark:hover:bg-red-300
+        `
+    }
+  `}
+>
+  {reactivating ? (
+    <RefreshCw size={16} />
+  ) : (
+    <AlertTriangle size={16} />
+  )}
+
+  {reactivating
+    ? "Reactivate subscription"
+    : "Cancel subscription"}
+</button>
             </section>
           </>
         )}
@@ -3417,6 +3456,7 @@ export default function BillingPage() {
 
               <div className="flex flex-col-reverse gap-3 border-t border-[var(--qd-border)] p-5 sm:flex-row sm:justify-end">
                 <button
+                  data-qd-action="secondary"
                   type="button"
                   disabled={savingBilling}
                   onClick={() =>
@@ -3428,12 +3468,12 @@ export default function BillingPage() {
                 </button>
 
                 <button
+                  data-qd-action="primary"
                   type="submit"
                   disabled={
                     savingBilling || !online
                   }
                   className={primary}
-                  style={primaryText}
                 >
                   {savingBilling ? (
                     <Spinner />
@@ -3457,18 +3497,24 @@ export default function BillingPage() {
         {showCancelModal && (
           <Modal
             key="cancel"
-            title="Cancel automatic renewal?"
-            description="Your existing paid access will remain available until expiry."
-            icon={AlertTriangle}
-            danger
+            title={reactivating ? "Reactivate automatic renewal?" : "Cancel automatic renewal?"}
+            description={reactivating ? "Resume automatic billing for your current plan." : "Your existing paid access will remain available until expiry."}
+            icon={reactivating ? RefreshCw : AlertTriangle}
+            danger={!reactivating}
             busy={cancellingSubscription}
             onClose={() =>
               setShowCancelModal(false)
             }
           >
             <div className="p-5 sm:p-6">
-              <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4">
-                <h3 className="text-sm font-semibold text-red-500">
+              {reactivating ? (
+                <p className="text-sm leading-6">
+                  Your plan will renew automatically on {formatDate(billing.endDate)}.
+                  You will not be charged today.
+                </p>
+              ) : (
+                <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4">
+                <h3 data-qd-title="" className="text-sm font-semibold text-red-500">
                   Your plan will not renew
                   automatically.
                 </h3>
@@ -3485,7 +3531,7 @@ export default function BillingPage() {
                   download quota.
                 </p>
               </div>
-
+              )}
               <p className="mt-4 text-xs leading-6 text-[var(--qd-text-secondary)]">
                 Your existing CVs, billing
                 details and invoice history
@@ -3495,6 +3541,7 @@ export default function BillingPage() {
 
             <div className="flex flex-col-reverse gap-3 border-t border-[var(--qd-border)] p-5 sm:flex-row sm:justify-end">
               <button
+                data-qd-action="secondary"
                 type="button"
                 disabled={
                   cancellingSubscription
@@ -3504,45 +3551,29 @@ export default function BillingPage() {
                 }
                 className={secondary}
               >
-                Keep subscription
+                {reactivating ? "Go back" : "Keep subscription"}
               </button>
 
               <button
+                data-qd-action={reactivating ? "primary" : "danger"}
                 type="button"
-                disabled={
-                  cancellingSubscription ||
-                  !online
-                }
-                onClick={
-                  handleCancelSubscription
-                }
-                className="
-                  inline-flex
-                  min-h-11
-                  items-center
-                  justify-center
-                  gap-2
-                  rounded-xl
-                  bg-red-600
-                  px-5
-                  text-sm
-                  font-semibold
-                  text-white
-                  hover:bg-red-700
-                  disabled:opacity-50
-                "
+                disabled={cancellingSubscription || !online}
+                onClick={handleRenewalChange}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed"
               >
                 {cancellingSubscription ? (
                   <Spinner />
+                ) : reactivating ? (
+                  <RefreshCw size={16} />
                 ) : (
-                  <AlertTriangle
-                    size={16}
-                  />
+                  <AlertTriangle size={16} />
                 )}
 
                 {cancellingSubscription
                   ? "Scheduling..."
-                  : "Confirm cancellation"}
+                  : reactivating
+                    ? "Confirm reactivation"
+                    : "Confirm cancellation"}
               </button>
             </div>
           </Modal>
@@ -3575,12 +3606,12 @@ export default function BillingPage() {
               </div>
 
               <button
+                data-qd-action="primary"
                 type="button"
                 onClick={() =>
                   setSuccessPopup(null)
                 }
                 className={`${primary} mt-6 w-full`}
-                style={primaryText}
               >
                 OK
 
